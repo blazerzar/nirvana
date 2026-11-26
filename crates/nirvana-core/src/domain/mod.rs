@@ -27,6 +27,16 @@ pub use ticket::{TicketConnection, TicketSort, TicketTarget};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DataChanged;
 
+/// Returned by [`Nirvana::listen`](crate::Nirvana::listen).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listen {
+    /// This `Nirvana` listens for changes, or the socket could not be bound.
+    Started,
+    /// Something already listens on the change socket of the data
+    /// directory, such as another GUI.
+    AlreadyRunning,
+}
+
 #[derive(Debug, Default)]
 pub enum Change<T> {
     #[default]

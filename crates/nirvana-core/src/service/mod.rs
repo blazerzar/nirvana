@@ -2,6 +2,7 @@ mod config;
 mod connection;
 mod credential;
 mod info;
+mod listen;
 mod logs;
 mod profile;
 mod publish;
@@ -13,10 +14,11 @@ mod ticket;
 mod tracking;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use sea_orm::DatabaseConnection;
 use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, broadcast};
-use tracing::warn;
+use tracing::{debug, warn};
 
 use crate::config::{AppConfig, ConfigError};
 use crate::domain::{Connection, DataChanged};
@@ -24,7 +26,7 @@ use crate::errors::NirvanaError;
 use crate::integration::{self, Integration, IntegrationError};
 use crate::paths::AppPaths;
 use crate::secrets::{StoreFactory, native_store, read_credential};
-use crate::storage;
+use crate::{ipc, storage};
 
 pub struct Nirvana {
     paths: AppPaths,
@@ -33,6 +35,7 @@ pub struct Nirvana {
     keyring: StoreFactory,
     http: Result<reqwest::Client, Arc<reqwest::Error>>,
     changes: broadcast::Sender<DataChanged>,
+    listening: AtomicBool,
 }
 
 impl Nirvana {
@@ -57,6 +60,7 @@ impl Nirvana {
             keyring,
             http,
             changes: broadcast::Sender::new(16),
+            listening: AtomicBool::new(false),
         })
     }
 
@@ -66,10 +70,16 @@ impl Nirvana {
         self.changes.subscribe()
     }
 
-    /// Tells the receivers of [`changes`](Self::changes) about a write.
-    /// Sending fails only when there are no receivers.
+    /// Tells the receivers of [`changes`](Self::changes) about a write, and
+    /// the process that [listens](Self::listen), unless it is this one.
+    /// Sending fails when there are no receivers or no process listens.
     async fn notify(&self) {
         let _ = self.changes.send(DataChanged);
+        if !self.listening.load(Ordering::Relaxed)
+            && let Err(e) = ipc::send(&self.paths.socket_name, ipc::CHANGED).await
+        {
+            debug!("change not sent to the listening process: {e}");
+        }
     }
 
     async fn config(&self) -> Result<RwLockReadGuard<'_, AppConfig>, NirvanaError> {

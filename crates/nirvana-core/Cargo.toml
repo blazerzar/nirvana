@@ -10,6 +10,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage_nightly)"] }
 [dependencies]
 chrono = "0.4.45"
 directories = "6.0.0"
+interprocess = { version = "2.4.10", features = ["tokio"] }
 keyring-core = "1.0.1"
 nirvana-entity = { path = "../nirvana-entity" }
 nirvana-migration = { path = "../nirvana-migration" }

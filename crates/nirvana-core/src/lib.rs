@@ -4,6 +4,7 @@ mod config;
 mod domain;
 mod errors;
 mod integration;
+mod ipc;
 mod logging;
 #[cfg(feature = "test-support")]
 pub mod mock;

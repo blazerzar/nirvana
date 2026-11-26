@@ -1,4 +1,4 @@
-//! Locations of the config file, database and log file.
+//! Locations of the config file, database, log file and change socket.
 //!
 //! # Dev mode
 //!
@@ -29,7 +29,14 @@
 //!
 //! Each directory can be overridden with `NIRVANA_CONFIG_DIR`,
 //! `NIRVANA_DATA_DIR` and `NIRVANA_LOG_DIR`.
+//!
+//! # Change socket
+//!
+//! On macOS and Linux the socket is `nirvana.sock` in the data directory. On
+//! Windows it is the named pipe `nirvana-<hash of the data directory>`, so
+//! every data directory gets its own.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::{env, io};
 
@@ -43,6 +50,7 @@ pub struct AppPaths {
     pub config_file: PathBuf,
     pub db_file: PathBuf,
     pub log_file: PathBuf,
+    pub socket_name: OsString,
     pub is_dev: bool,
 }
 
@@ -87,6 +95,7 @@ impl AppPaths {
         let config_file = config_dir.join("config.toml");
         let db_file = data_dir.join("nirvana.db");
         let log_file = log_dir.join("nirvana.log");
+        let socket_name = socket_name(&data_dir);
 
         Ok(Self {
             config_dir,
@@ -95,6 +104,7 @@ impl AppPaths {
             config_file,
             db_file,
             log_file,
+            socket_name,
             is_dev,
         })
     }
@@ -152,6 +162,20 @@ pub(crate) async fn backup_path(file: &Path, backup_dir: &Path) -> io::Result<Pa
     Ok(backup_dir.join(name))
 }
 
+#[cfg(unix)]
+fn socket_name(data_dir: &Path) -> OsString {
+    data_dir.join("nirvana.sock").into_os_string()
+}
+
+#[cfg(windows)]
+fn socket_name(data_dir: &Path) -> OsString {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let mut hasher = DefaultHasher::new();
+    data_dir.hash(&mut hasher);
+    format!("nirvana-{:016x}", hasher.finish()).into()
+}
+
 fn not_found(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, message)
 }
@@ -167,6 +191,7 @@ impl AppPaths {
             config_file: dir.join("config.toml"),
             db_file: dir.join("nirvana.db"),
             log_file: dir.join("nirvana.log"),
+            socket_name: socket_name(dir),
             is_dev: true,
         }
     }
@@ -219,6 +244,7 @@ mod tests {
         assert_eq!(paths.config_file, exe_dir.join("config.toml"));
         assert_eq!(paths.db_file, exe_dir.join("nirvana.db"));
         assert_eq!(paths.log_file, exe_dir.join("nirvana.log"));
+        assert_eq!(paths.socket_name, socket_name(&exe_dir));
     }
 
     #[test]
@@ -248,6 +274,7 @@ mod tests {
         assert_eq!(paths.config_file, dirs.config_dir().join("config.toml"));
         assert_eq!(paths.db_file, dirs.data_dir().join("nirvana.db"));
         assert_eq!(paths.log_file, paths.log_dir.join("nirvana.log"));
+        assert_eq!(paths.socket_name, socket_name(dirs.data_dir()));
     }
 
     #[test]
@@ -300,6 +327,26 @@ mod tests {
         );
         assert_eq!(paths.db_file, PathBuf::from("/override/data/nirvana.db"));
         assert_eq!(paths.log_file, PathBuf::from("/override/log/nirvana.log"));
+        assert_eq!(paths.socket_name, socket_name(Path::new("/override/data")));
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn socket_is_in_data_dir_on_unix() {
+        assert_eq!(
+            socket_name(Path::new("/data")),
+            PathBuf::from("/data/nirvana.sock")
+        );
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn socket_is_a_pipe_per_data_dir_on_windows() {
+        let name = socket_name(Path::new(r"C:\data"));
+
+        assert!(name.to_string_lossy().starts_with("nirvana-"));
+        assert_eq!(name, socket_name(Path::new(r"C:\data")));
+        assert_ne!(name, socket_name(Path::new(r"C:\other")));
     }
 
     #[test]

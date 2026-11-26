@@ -320,7 +320,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       loaded (implementation guide §3 #32).
 - [x] Change notification in core: broadcast channel, notify after every
       public write (implementation guide §3 #33).
-- [ ] Local socket from CLI to GUI: socket name in `AppPaths`, `listen`
+- [x] Local socket from CLI to GUI: socket name in `AppPaths`, `listen`
       reloads the config before broadcasting (implementation guide §3 #33).
 - [ ] Reload the GUI views on a change notification.
 - [ ] Single instance through the change notification socket.

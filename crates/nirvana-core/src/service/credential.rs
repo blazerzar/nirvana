@@ -86,6 +86,7 @@ impl Nirvana {
                 return Err(SecretError::UnsupportedStore(credential.secret_store).into());
             }
         }
+        self.notify().await;
         Ok(())
     }
 
@@ -108,7 +109,7 @@ impl Nirvana {
         let (connection, credential) = self.find_credential(profile.id, name).await?;
         let from = credential.secret_store;
 
-        match (from, to) {
+        let moved = match (from, to) {
             (SecretStore::Env, _) | (_, SecretStore::Env) => {
                 Err(SecretError::UnsupportedStore(SecretStore::Env).into())
             }
@@ -136,7 +137,11 @@ impl Nirvana {
                 delete_from_keychain(&self.keyring, account).await;
                 Ok(())
             }
+        };
+        if moved.is_ok() {
+            self.notify().await;
         }
+        moved
     }
 
     async fn find_credential(

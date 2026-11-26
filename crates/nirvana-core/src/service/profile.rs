@@ -34,6 +34,7 @@ impl Nirvana {
                 switched.core.profile = Some(profile.name);
                 switched.save(&self.paths).await?;
                 *config = switched;
+                self.notify().await;
                 Ok(true)
             }
             None => Err(DomainError::ProfileNotFound(name.to_owned()).into()),
@@ -63,7 +64,7 @@ impl Nirvana {
             return Err(DomainError::EmptyProfileName.into());
         }
 
-        profile::ActiveModel {
+        let profile = profile::ActiveModel {
             name: Set(name.clone()),
             ..Default::default()
         }
@@ -71,8 +72,10 @@ impl Nirvana {
         .await
         .map_err(|e| match e.sql_err() {
             Some(SqlErr::UniqueConstraintViolation(_)) => DomainError::ProfileExists(name).into(),
-            _ => e.into(),
-        })
+            _ => NirvanaError::from(e),
+        })?;
+        self.notify().await;
+        Ok(profile)
     }
 
     /// Deletes the profile named `name` with its connections, tickets and
@@ -109,6 +112,7 @@ impl Nirvana {
         }
 
         if !deletes_active {
+            self.notify().await;
             return Ok(None);
         }
         let active = resolve(&self.db, None).await?;
@@ -116,6 +120,7 @@ impl Nirvana {
         switched.core.profile.clone_from(&active);
         switched.save(&self.paths).await?;
         *config = switched;
+        self.notify().await;
         Ok(active)
     }
 
@@ -184,6 +189,7 @@ impl Nirvana {
             renamed_config.save(&self.paths).await?;
             *config = renamed_config;
         }
+        self.notify().await;
         Ok(())
     }
 }

@@ -15,11 +15,11 @@ mod tracking;
 use std::sync::Arc;
 
 use sea_orm::DatabaseConnection;
-use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard};
+use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, broadcast};
 use tracing::warn;
 
 use crate::config::{AppConfig, ConfigError};
-use crate::domain::Connection;
+use crate::domain::{Connection, DataChanged};
 use crate::errors::NirvanaError;
 use crate::integration::{self, Integration, IntegrationError};
 use crate::paths::AppPaths;
@@ -32,6 +32,7 @@ pub struct Nirvana {
     db: DatabaseConnection,
     keyring: StoreFactory,
     http: Result<reqwest::Client, Arc<reqwest::Error>>,
+    changes: broadcast::Sender<DataChanged>,
 }
 
 impl Nirvana {
@@ -55,7 +56,20 @@ impl Nirvana {
             db,
             keyring,
             http,
+            changes: broadcast::Sender::new(16),
         })
+    }
+
+    /// Returns a receiver of a [`DataChanged`] for every write through this
+    /// `Nirvana` that changed the config or the database.
+    pub fn changes(&self) -> broadcast::Receiver<DataChanged> {
+        self.changes.subscribe()
+    }
+
+    /// Tells the receivers of [`changes`](Self::changes) about a write.
+    /// Sending fails only when there are no receivers.
+    async fn notify(&self) {
+        let _ = self.changes.send(DataChanged);
     }
 
     async fn config(&self) -> Result<RwLockReadGuard<'_, AppConfig>, NirvanaError> {

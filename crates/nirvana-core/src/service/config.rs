@@ -80,6 +80,7 @@ impl Nirvana {
         })?;
         edited.save(&self.paths).await?;
         *config = edited;
+        self.notify().await;
         Ok(())
     }
 
@@ -101,6 +102,7 @@ impl Nirvana {
         })?;
         edited.save_without(&self.paths, key).await?;
         *config = edited;
+        self.notify().await;
         Ok(())
     }
 
@@ -163,6 +165,7 @@ impl Nirvana {
         edit(&mut edited);
         edited.save(&self.paths).await?;
         *config = edited;
+        self.notify().await;
         Ok(())
     }
 }
@@ -353,6 +356,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn set_port_notifies_a_change() {
+        let service = TestService::new(&[]).await;
+        let mut changes = service.changes();
+
+        service.set_port(8080).await.unwrap();
+
+        assert!(changes.try_recv().is_ok());
+    }
+
+    #[tokio::test]
     async fn set_server_saves_server() {
         let service = TestService::new(&[]).await;
 
@@ -389,12 +402,15 @@ mod tests {
             ..IdleConfig::default()
         };
 
+        let mut changes = service.changes();
+
         service.set_idle(idle).await.unwrap_err();
 
         assert_eq!(
             service.desktop_settings().await.unwrap().idle,
             IdleConfig::default()
         );
+        assert!(changes.try_recv().is_err());
     }
 
     #[tokio::test]

@@ -126,7 +126,9 @@ impl Nirvana {
             .into_iter()
             .map(|(_, connection, issue)| (connection, issue));
         let (connection, issue) = pick_issue(key, results)?;
-        self.store_ticket(&connection, issue).await
+        let ticket = self.store_ticket(&connection, issue).await?;
+        self.notify().await;
+        Ok(ticket)
     }
 
     /// Deletes the ticket of the active profile with the key and optional
@@ -163,6 +165,7 @@ impl Nirvana {
         }
         ticket::Entity::delete_by_id(ticket.id).exec(&txn).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(ticket)
     }
 
@@ -199,7 +202,9 @@ impl Nirvana {
             .await?
             .fetch_issue(&ticket.ticket_key)
             .await?;
-        self.update_title(ticket, issue.title).await
+        let ticket = self.update_title(ticket, issue.title).await?;
+        self.notify().await;
+        Ok(ticket)
     }
 
     /// Updates the title and sync time of the stored `ticket`.

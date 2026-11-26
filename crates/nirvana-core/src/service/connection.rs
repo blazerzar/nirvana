@@ -77,6 +77,9 @@ impl Nirvana {
         if added.is_err() && secret_store == SecretStore::Keyring {
             delete_from_keychain(&self.keyring, secret).await;
         }
+        if added.is_ok() {
+            self.notify().await;
+        }
 
         added
     }
@@ -136,6 +139,7 @@ impl Nirvana {
                 }
                 _ => e.into(),
             })?;
+        self.notify().await;
         Ok(())
     }
 
@@ -162,7 +166,7 @@ impl Nirvana {
         };
 
         let kind: Kind = connection.kind.parse()?;
-        match (kind, edit) {
+        let edited = match (kind, edit) {
             (Kind::JiraCloud | Kind::JiraDc, SettingsEdit::Jira(edit)) => {
                 let mut settings: jira_settings::ActiveModel =
                     jira_settings::Entity::find_by_id(connection.id)
@@ -199,7 +203,11 @@ impl Nirvana {
             | (Kind::Linear, SettingsEdit::Jira(_)) => {
                 Err(DomainError::UnexpectedSettings(kind).into())
             }
+        };
+        if edited.is_ok() {
+            self.notify().await;
         }
+        edited
     }
 
     /// Returns the connections of the active profile, oldest first.
@@ -325,6 +333,7 @@ impl Nirvana {
         {
             delete_from_keychain(&self.keyring, credential.credential).await;
         }
+        self.notify().await;
         Ok(())
     }
 

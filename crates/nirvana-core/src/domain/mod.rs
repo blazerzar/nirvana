@@ -22,6 +22,11 @@ pub use slot::{
 };
 pub use ticket::{TicketConnection, TicketSort, TicketTarget};
 
+/// Sent by [`Nirvana::changes`](crate::Nirvana::changes) after a write
+/// through core changed the config or the database.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DataChanged;
+
 #[derive(Debug, Default)]
 pub enum Change<T> {
     #[default]

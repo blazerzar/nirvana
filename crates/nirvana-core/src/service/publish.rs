@@ -97,6 +97,7 @@ impl Nirvana {
         result
             .failed
             .sort_by_key(|failure| failure.slot.model.started_at);
+        self.notify().await;
         Ok(result)
     }
 

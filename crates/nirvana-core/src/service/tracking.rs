@@ -170,6 +170,7 @@ impl Nirvana {
         let running = find_running_slot(&txn, profile.id).await?;
         let result = start_in_txn(&txn, profile.id, running, ticket, at).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(result)
     }
 
@@ -203,6 +204,7 @@ impl Nirvana {
         model.stopped_at = Set(Some(stopped_at));
         let model = model.update(&txn).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(Some(Slot {
             model,
             ticket: running.ticket,
@@ -232,6 +234,7 @@ impl Nirvana {
 
         let result = start_in_txn(&txn, profile.id, None, ticket, at).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(result.started)
     }
 
@@ -260,6 +263,7 @@ impl Nirvana {
 
         let result = start_in_txn(&txn, profile.id, Some(running), ticket, at).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(result)
     }
 
@@ -308,6 +312,7 @@ impl Nirvana {
         .await?;
         let ticket = mark_worked(&txn, ticket, started_at).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(Slot { model, ticket })
     }
 
@@ -402,6 +407,7 @@ impl Nirvana {
         let model = model.update(&txn).await?;
         let ticket = mark_worked(&txn, ticket, started_at).await?;
         txn.commit().await?;
+        self.notify().await;
         Ok(Slot { model, ticket })
     }
 
@@ -484,6 +490,7 @@ impl Nirvana {
             return Err(DomainError::SlotNotFound(id).into());
         }
         txn.commit().await?;
+        self.notify().await;
         Ok(())
     }
 }
@@ -681,6 +688,7 @@ async fn with_publish_states(
 #[cfg(test)]
 mod tests {
     use sea_orm::PaginatorTrait;
+    use tokio::sync::broadcast::error::TryRecvError;
 
     use super::*;
     use crate::service::test_service::TestConnection::{Jira, Linear};
@@ -999,6 +1007,42 @@ mod tests {
         ));
         let slots = slot::Entity::find().all(&service.db).await.unwrap();
         assert_eq!(slots, [running]);
+    }
+
+    #[tokio::test]
+    async fn stop_slot_notifies_a_change() {
+        let (service, [ticket, _]) = setup().await;
+        service
+            .seed_slot(&ticket, Utc::now().timestamp() - 600, None)
+            .await;
+        let mut changes = service.changes();
+
+        service.stop_slot(None).await.unwrap();
+
+        assert!(changes.try_recv().is_ok());
+        assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+    }
+
+    #[tokio::test]
+    async fn stop_slot_does_not_notify_when_not_tracking() {
+        let (service, _) = setup().await;
+        let mut changes = service.changes();
+
+        service.stop_slot(None).await.unwrap();
+
+        assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
+    }
+
+    #[tokio::test]
+    async fn stop_slot_does_not_notify_when_it_fails() {
+        let (service, [ticket, _]) = setup().await;
+        let now = Utc::now().timestamp();
+        service.seed_slot(&ticket, now - 600, None).await;
+        let mut changes = service.changes();
+
+        service.stop_slot(Some(now - 900)).await.unwrap_err();
+
+        assert_eq!(changes.try_recv(), Err(TryRecvError::Empty));
     }
 
     #[tokio::test]

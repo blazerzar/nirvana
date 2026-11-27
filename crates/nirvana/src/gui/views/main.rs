@@ -77,7 +77,7 @@ pub(in crate::gui) fn main_screen<'a>(
         body.into(),
         bottom_bar(
             tracking_state,
-            listing_state.unpublished(),
+            listing_state.publishable(),
             start_state.is_open(),
             setup_step.is_some_and(|step| step < 3),
         ),

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #MISE description="Open the GUI in each error state, one after another"
 #USAGE arg "[case]" help="Run only this case (default: all)" {
-#USAGE   choices "garbage-db" "db-is-dir" "bad-config" "connections-down" "logs-unopenable"
+#USAGE   choices "garbage-db" "db-is-dir" "bad-config" "connections-down" "publishable-unloadable" "logs-unopenable"
 #USAGE }
 #USAGE flag "--bin <bin>" default="cargo run --quiet --" help="Nirvana command, e.g. target/release/nirvana"
 set -euo pipefail
@@ -60,6 +60,33 @@ connections_down() {
     nirvana connections-down
 }
 
+publishable_unloadable() {
+    local started=$(($(date +%s) - 400 * 86400))
+    nirvana publishable-unloadable profile create work --switch
+    nirvana publishable-unloadable connection add unreachable \
+        --kind jira-dc \
+        --host https://jira.invalid \
+        --credential token \
+        --storage plaintext
+    sqlite3 "$root/publishable-unloadable/nirvana.db" "
+        insert into tickets (profile_id, connection_id, ticket_key, title, synced_at)
+            select profile_id, id, 'NIR-1', 'Slot with an invalid uuid', 0 from connections;
+        insert into tickets (profile_id, ticket_key, title, synced_at)
+            select profile_id, 'LOCAL-1', 'Valid slot', 0 from connections;
+        insert into slots (ticket_id, profile_id, started_at, stopped_at, uuid)
+            select id, profile_id, $started, $started + 3600, x'00'
+            from tickets where ticket_key = 'NIR-1';
+        insert into slots (ticket_id, profile_id, started_at, stopped_at, uuid)
+            select id, profile_id, $started + 7200, $started + 10800, randomblob(16)
+            from tickets where ticket_key = 'LOCAL-1';"
+    explain "publishable-unloadable: a publishable slot has an invalid uuid" \
+        "\"couldn't load the slots to publish\" error toast" \
+        "the unpublished footer still shows 2h" \
+        "the publish button is disabled" \
+        "the profile dot turns red once the connection test fails, which is expected"
+    nirvana publishable-unloadable
+}
+
 logs_unopenable() {
     mkdir -p "$root/logs-unopenable/logs"
     chmod a-w "$root/logs-unopenable/logs"
@@ -73,7 +100,7 @@ logs_unopenable() {
 if [[ -n ${usage_case:-} ]]; then
     cases=("$usage_case")
 else
-    cases=(garbage-db db-is-dir bad-config connections-down logs-unopenable)
+    cases=(garbage-db db-is-dir bad-config connections-down publishable-unloadable logs-unopenable)
 fi
 for case in "${cases[@]}"; do
     "${case//-/_}"

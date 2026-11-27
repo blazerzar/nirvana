@@ -36,7 +36,8 @@ never touches your real data. Dev mode is on in debug builds or with
 `dev:gui-errors` opens the GUI in each error state it can reach from the
 outside, one after another, and prints what to check and click before each
 one. Every case runs with dev mode off against its own temporary directory, so
-neither the dev DB nor your real data is touched.
+neither the dev DB nor your real data is touched. The `publishable-unloadable`
+case needs `sqlite3`.
 
 ## Secrets
 

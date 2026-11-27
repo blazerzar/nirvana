@@ -212,7 +212,10 @@ impl Gui {
             Message::OpenModal(modal) => {
                 self.modal = Some(modal);
                 let load = match modal {
-                    Modal::Publish => self.update(Message::Publish(publish::Message::Load)),
+                    Modal::Publish => {
+                        let slots = self.listing.publishable().to_vec();
+                        self.update(Message::Publish(publish::Message::Open(slots)))
+                    }
                     Modal::Idle => Task::none(),
                 };
                 return Task::batch([widget::operate(focusable::unfocus()), load]);
@@ -459,13 +462,9 @@ impl Gui {
             .is_some_and(|profile| matches!(profile.setup_step(), None | Some(3)))
     }
 
-    /// Returns whether a profile is set up and has unpublished stopped slots.
+    /// Returns whether a profile is set up and has slots to publish.
     fn can_publish(&self) -> bool {
-        self.is_set_up()
-            && self
-                .listing
-                .unpublished()
-                .is_some_and(|unpublished| unpublished.slots > 0)
+        self.is_set_up() && !self.listing.publishable().is_empty()
     }
 
     /// Returns whether the setup steps are shown.

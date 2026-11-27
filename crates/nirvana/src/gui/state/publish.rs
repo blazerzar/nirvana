@@ -11,7 +11,6 @@ use super::toast::Kind;
 use crate::gui::failure::{Failure, chain};
 use crate::time::{format_duration, local_date};
 
-const LOAD_FAILED: &str = "couldn't load the slots to publish";
 const PUBLISH_FAILED: &str = "couldn't publish";
 
 /// The slots a publish would send, shown in the publish modal, and what the
@@ -83,8 +82,8 @@ pub(in crate::gui) struct Summary {
 
 #[derive(Clone)]
 pub(in crate::gui) enum Message {
-    Load,
-    Loaded(Vec<Slot>),
+    /// Opens the modal with the slots a publish would send.
+    Open(Vec<Slot>),
     /// Publishes the slots, or retries the failed ones.
     Publish,
     Published(Result<Outcome, Failure>),
@@ -105,13 +104,12 @@ impl State {
             _ => None,
         };
         match message {
-            Message::Load => {
-                *self = Self::default();
-                if let Some(nirvana) = nirvana {
-                    return load(nirvana);
-                }
+            Message::Open(slots) => {
+                *self = Self {
+                    slots: Some(slots),
+                    ..Self::default()
+                };
             }
-            Message::Loaded(slots) => self.slots = Some(slots),
             Message::Publish => {
                 if self.can_publish()
                     && let Some(nirvana) = nirvana
@@ -160,8 +158,7 @@ impl State {
         }
     }
 
-    /// Returns the slots grouped by ticket, the ticket with the most time
-    /// first, once they are loaded.
+    /// Returns the slots grouped by ticket, the ticket with the most time first.
     pub(in crate::gui) fn rows(&self) -> Vec<Row<'_>> {
         let slots: Vec<_> = self.slots.iter().flatten().collect();
         let phase = self.phase();
@@ -282,17 +279,6 @@ pub(in crate::gui) fn slots(count: usize) -> String {
     }
 }
 
-fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
-    let listed = async move { nirvana.list_publishable_slots(None, None, None, true).await };
-    Task::future(listed).map(|listed| match listed {
-        Ok(slots) => Message::Loaded(slots),
-        Err(e) => {
-            error!("{}", chain(&e));
-            Message::Failed(Failure::from_error(LOAD_FAILED, &e))
-        }
-    })
-}
-
 fn publish(nirvana: Arc<Nirvana>) -> Task<Message> {
     Task::future(async move { nirvana.publish_slots(None, None, None, true).await }).map(
         |published| match published {
@@ -368,6 +354,17 @@ mod tests {
     #[test]
     fn nothing_can_be_published_before_the_slots_load() {
         let state = State::default();
+        assert_eq!(state.phase(), Phase::Review);
+        assert!(!state.can_publish());
+    }
+
+    #[test]
+    fn opening_clears_the_results_of_the_last_publish() {
+        let mut state = State {
+            outcome: Some(outcome(&[1], &[2])),
+            ..State::default()
+        };
+        let _ = state.update(Message::Open(Vec::new()), None);
         assert_eq!(state.phase(), Phase::Review);
         assert!(!state.can_publish());
     }

@@ -12,11 +12,13 @@ use crate::gui::failure::{Failure, chain};
 use crate::time::{day_start, local_date};
 
 const LOAD_FAILED: &str = "couldn't load slots";
+const PUBLISHABLE_FAILED: &str = "couldn't load the slots to publish";
 pub(in crate::gui) const LIST: Id = Id::new("listing");
 
 /// The shown scope and view, whether the listing fills the window, the
-/// stopped slots of today, the summary of the unpublished stopped slots, and
-/// those slots by day while their scope is shown, with their publish states.
+/// stopped slots of today, the summary of the unpublished stopped slots, the
+/// slots a publish would send, and the unpublished slots by day while their
+/// scope is shown, with their publish states.
 /// The unpublished scope is shown once its slots are loaded.
 #[derive(Default)]
 pub(in crate::gui) struct State {
@@ -25,6 +27,7 @@ pub(in crate::gui) struct State {
     expanded: bool,
     opening_unpublished: bool,
     today: Option<Today>,
+    publishable: Vec<Slot>,
     unpublished: Option<Vec<Day<(Slot, PublishState)>>>,
 }
 
@@ -69,6 +72,7 @@ pub(in crate::gui) struct Ticket<T> {
 pub(in crate::gui) enum Message {
     Load,
     TodayLoaded(Today),
+    PublishableLoaded(Vec<Slot>),
     UnpublishedLoaded(Vec<Day<(Slot, PublishState)>>),
     Failed(Failure),
     SelectScope(Scope),
@@ -91,10 +95,12 @@ impl State {
                 if let Some(nirvana) = nirvana {
                     let unpublished = (self.scope == Scope::Unpublished)
                         .then(|| load_unpublished(nirvana.clone()));
-                    return Task::batch([load_today(nirvana)].into_iter().chain(unpublished));
+                    let loads = [load_today(nirvana.clone()), load_publishable(nirvana)];
+                    return Task::batch(loads.into_iter().chain(unpublished));
                 }
             }
             Message::TodayLoaded(today) => self.today = Some(today),
+            Message::PublishableLoaded(slots) => self.publishable = slots,
             Message::UnpublishedLoaded(days) => {
                 if self.scope == Scope::Unpublished {
                     self.unpublished = Some(days);
@@ -154,6 +160,11 @@ impl State {
         self.today.as_ref().map(|today| &today.unpublished)
     }
 
+    /// Returns the slots a publish would send.
+    pub(in crate::gui) fn publishable(&self) -> &[Slot] {
+        &self.publishable
+    }
+
     /// Returns the stopped slots of today, newest first.
     pub(in crate::gui) fn slots(&self) -> &[(Slot, PublishState)] {
         self.today.as_ref().map_or(&[], |today| &today.slots)
@@ -194,6 +205,17 @@ fn load_today(nirvana: Arc<Nirvana>) -> Task<Message> {
         Err(e) => {
             error!("{}", chain(&e));
             Message::Failed(Failure::from_error(LOAD_FAILED, &e))
+        }
+    })
+}
+
+fn load_publishable(nirvana: Arc<Nirvana>) -> Task<Message> {
+    let listed = async move { nirvana.list_publishable_slots(None, None, None, true).await };
+    Task::future(listed).map(|listed| match listed {
+        Ok(slots) => Message::PublishableLoaded(slots),
+        Err(e) => {
+            error!("{}", chain(&e));
+            Message::Failed(Failure::from_error(PUBLISHABLE_FAILED, &e))
         }
     })
 }

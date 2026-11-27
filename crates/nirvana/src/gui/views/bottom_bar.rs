@@ -1,7 +1,7 @@
 use iced::alignment::Vertical;
 use iced::widget::{column, container, row, rule, text};
 use iced::{Element, Length, padding};
-use nirvana_core::UnpublishedSummary;
+use nirvana_core::Slot;
 
 use super::border;
 use crate::gui::app::{Message, Modal};
@@ -16,7 +16,7 @@ use crate::time::format_duration;
 /// start and stop during setup.
 pub(super) fn bottom_bar<'a>(
     tracking: &'a tracking::State,
-    unpublished: Option<&UnpublishedSummary>,
+    publishable: &[Slot],
     starting: bool,
     setup: bool,
 ) -> Element<'a, Message> {
@@ -57,8 +57,8 @@ pub(super) fn bottom_bar<'a>(
             }
         }
         let mut publish = Button::new("publish").key("p").primary();
-        if let Some(unpublished) = unpublished.filter(|unpublished| unpublished.slots > 0) {
-            publish = publish.hint(format_duration(unpublished.seconds));
+        if !publishable.is_empty() {
+            publish = publish.hint(format_duration(publishable.iter().map(Slot::elapsed).sum()));
             if !starting {
                 publish = publish.on_press(Message::OpenModal(Modal::Publish));
             }

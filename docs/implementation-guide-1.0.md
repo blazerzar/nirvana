@@ -436,11 +436,12 @@ Brand `#FFCB50`. Letter spacing: caps `0.12em`, heading `-0.02em`, display
 | statusWarning | #9A5F08 | #F0B86E |
 | statusDanger | #B03A22 | #E66C5C |
 | bgOverlay | rgba(31,26,20,.18) | rgba(18,17,16,.6) |
-| shadowSm | 0 1px 2px rgba(40,30,20,.12) | 0 1px 2px rgba(0,0,0,.4) |
-| shadowLg | 0 24px 60px rgba(40,30,20,.16), 0 4px 14px rgba(40,30,20,.08) | 0 30px 80px rgba(0,0,0,.55), 0 6px 20px rgba(0,0,0,.35) |
+| shadowSm | 0 1px 2px rgba(40,30,20,.08) | 0 1px 2px rgba(0,0,0,.3) |
+| shadowLg | 0 12px 32px rgba(40,30,20,.10), 0 2px 6px rgba(40,30,20,.06) | 0 16px 40px rgba(0,0,0,.40), 0 3px 10px rgba(0,0,0,.25) |
 
-borderFocus = accent. The logo is a flat sun/stopwatch SVG (6 rays, crown,
-button), drawn in brand color. Geometry is in `V4Logo` in `v6-theme.jsx`.
+borderFocus = accent. The app keeps only the first shadowLg layer, since iced
+draws one shadow per container. The logo is a flat sun/stopwatch SVG (6 rays,
+crown, button), drawn in brand color. Geometry is in `V4Logo` in `v6-theme.jsx`.
 
 ### 6.5 Type, spacing, states
 

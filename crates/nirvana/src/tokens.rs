@@ -201,14 +201,14 @@ pub(crate) const LIGHT: Tokens = Tokens {
     status_warning: color!(0x9A5F08),
     status_danger: color!(0xB03A22),
     shadow_sm: Shadow {
-        color: color!(0x281E14, 0.12),
+        color: color!(0x281E14, 0.08),
         offset: Vector::new(0.0, 1.0),
         blur_radius: 2.0,
     },
     shadow_lg: Shadow {
-        color: color!(0x281E14, 0.16),
-        offset: Vector::new(0.0, 24.0),
-        blur_radius: 60.0,
+        color: color!(0x281E14, 0.1),
+        offset: Vector::new(0.0, 12.0),
+        blur_radius: 32.0,
     },
     disabled_opacity: 0.38,
 };
@@ -245,14 +245,14 @@ pub(crate) const DARK: Tokens = Tokens {
     status_warning: color!(0xF0B86E),
     status_danger: color!(0xE66C5C),
     shadow_sm: Shadow {
-        color: color!(0x000000, 0.4),
+        color: color!(0x000000, 0.3),
         offset: Vector::new(0.0, 1.0),
         blur_radius: 2.0,
     },
     shadow_lg: Shadow {
-        color: color!(0x000000, 0.55),
-        offset: Vector::new(0.0, 30.0),
-        blur_radius: 80.0,
+        color: color!(0x000000, 0.4),
+        offset: Vector::new(0.0, 16.0),
+        blur_radius: 40.0,
     },
     disabled_opacity: 0.28,
 };

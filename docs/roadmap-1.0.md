@@ -322,7 +322,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       public write (implementation guide §3 #33).
 - [x] Local socket from CLI to GUI: socket name in `AppPaths`, `listen`
       reloads the config before broadcasting (implementation guide §3 #33).
-- [ ] Reload the GUI views on a change notification.
+- [x] Reload the GUI views on a change notification.
 - [ ] Single instance through the change notification socket.
 - [x] We need to support CLI and GUI in the same binary.
 - [ ] We need to make sure such binary works on macOS (.dmg), Windows and Linux.

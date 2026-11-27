@@ -59,6 +59,8 @@ pub(in crate::gui) enum Message {
     Missing,
     Failed(Arc<NirvanaError>),
     Loaded(String, usize, bool),
+    /// The profile is unchanged, only whether it has slots is read again.
+    Refreshed(bool),
     ConnectionTested(bool),
 }
 
@@ -75,6 +77,11 @@ pub(in crate::gui) fn update(profile: &mut Option<ProfileState>, message: Messag
                 failed: 0,
             }));
         }
+        Message::Refreshed(has_slots) => {
+            if let Some(ProfileState::Active(profile)) = profile {
+                profile.has_slots = has_slots;
+            }
+        }
         Message::ConnectionTested(passed) => {
             if let Some(ProfileState::Active(profile)) = profile {
                 profile.tested += 1;
@@ -85,6 +92,19 @@ pub(in crate::gui) fn update(profile: &mut Option<ProfileState>, message: Messag
 }
 
 pub(in crate::gui) fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
+    reload(nirvana, None)
+}
+
+/// Loads the profile like [`load`], but keeps the connection results of
+/// `current` when the profile and its number of connections are unchanged.
+pub(in crate::gui) fn reload(
+    nirvana: Arc<Nirvana>,
+    current: Option<&ProfileState>,
+) -> Task<Message> {
+    let kept = match current {
+        Some(ProfileState::Active(profile)) => Some((profile.name.clone(), profile.connections)),
+        _ => None,
+    };
     let service = nirvana.clone();
     Task::future(async move {
         let active = service.active_profile().await?;
@@ -99,6 +119,9 @@ pub(in crate::gui) fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
             }
             Err(e) => return Task::done(Message::Failed(Arc::new(e))),
         };
+        if kept == Some((active.profile.name.clone(), active.connections.len())) {
+            return Task::done(Message::Refreshed(has_slots));
+        }
         let loaded = Message::Loaded(active.profile.name, active.connections.len(), has_slots);
         let tests = active.connections.into_iter().map(|connection| {
             Task::perform(
@@ -133,6 +156,19 @@ mod tests {
             tested,
             failed,
         }
+    }
+
+    #[test]
+    fn refreshed_keeps_connection_results() {
+        let mut state = Some(ProfileState::Active(profile(2, 2, 1)));
+
+        update(&mut state, Message::Refreshed(true));
+
+        let Some(ProfileState::Active(profile)) = state else {
+            panic!("profile is not active");
+        };
+        assert!(profile.has_slots);
+        assert_eq!(profile.health(), Some(Health::Degraded));
     }
 
     #[test]

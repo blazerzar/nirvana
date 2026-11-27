@@ -3,8 +3,8 @@ use std::sync::Arc;
 use iced::advanced::widget::operation::focusable;
 use iced::advanced::widget::{self};
 use iced::{Element, Event, Subscription, Task, event, window};
-use nirvana_core::{DesktopSettings, Nirvana, NirvanaError};
-use tracing::{error, info};
+use nirvana_core::{DesktopSettings, Listen, Nirvana, NirvanaError};
+use tracing::{error, info, warn};
 
 use super::components::LogicalScroll;
 use super::failure::{Failure, chain};
@@ -17,7 +17,7 @@ use super::state::{
     appearance, idle_dialog, info, listing, overview, publish, settings, start, tracking,
 };
 use super::windows::{Window, Windows};
-use super::{shortcuts, views};
+use super::{changes, shortcuts, views};
 
 pub(super) struct Gui {
     nirvana: Option<Result<Arc<Nirvana>, Failure>>,
@@ -89,6 +89,10 @@ pub(super) enum Message {
     Start(start::Message),
     Toast(toast::Message),
     Tracking(tracking::Message),
+    /// The config or the database changed, here or in another process.
+    Changed,
+    /// The desktop settings read again after a change.
+    SettingsReloaded(DesktopSettings),
     Failed(window::Id, Failure),
 }
 
@@ -171,7 +175,10 @@ impl Gui {
                 return self.show_error_in_main(Failure::profile(&e));
             }
             Message::Profile(message) => {
-                let loaded = matches!(message, profile::Message::Loaded(..));
+                let loaded = matches!(
+                    message,
+                    profile::Message::Loaded(..) | profile::Message::Refreshed(_)
+                );
                 profile::update(&mut self.profile, message);
                 let open = self.open_main().discard();
                 let tracking = if loaded {
@@ -404,6 +411,21 @@ impl Gui {
                 };
                 return Task::batch([update, listing, overview]);
             }
+            Message::Changed => {
+                let Some(Ok(nirvana)) = &self.nirvana else {
+                    return Task::none();
+                };
+                let profile = profile::reload(nirvana.clone(), self.profile.as_ref());
+                let settings = reload_settings(nirvana.clone());
+                return Task::batch([profile.map(Message::Profile), settings]);
+            }
+            Message::SettingsReloaded(settings) => {
+                if self.settings.is_available()
+                    && let Some(theme) = self.settings.reload(settings)
+                {
+                    self.appearance.set_theme(theme);
+                }
+            }
             Message::Failed(window, failure) => return self.show_error(window, failure),
         }
         Task::none()
@@ -480,7 +502,15 @@ impl Gui {
             event::listen_with(rescaled),
             self.tracking.subscription().map(Message::Tracking),
             self.idle_subscription(),
+            self.changes_subscription(),
         ])
+    }
+
+    fn changes_subscription(&self) -> Subscription<Message> {
+        match &self.nirvana {
+            Some(Ok(nirvana)) => changes::subscription(nirvana).map(|()| Message::Changed),
+            _ => Subscription::none(),
+        }
     }
 
     /// Detects idle time while tracking, when it is enabled.
@@ -559,9 +589,19 @@ fn rescaled(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
 }
 
 async fn load() -> Result<Loaded, NirvanaError> {
-    let nirvana = Nirvana::new().await?;
+    let nirvana = Arc::new(Nirvana::new().await?);
+    if nirvana.listen().await == Listen::AlreadyRunning {
+        warn!("another GUI is already running");
+    }
     Ok(Loaded {
         settings: nirvana.desktop_settings().await.ok(),
-        nirvana: Arc::new(nirvana),
+        nirvana,
     })
+}
+
+/// Reads the desktop settings again. A config that is unavailable keeps the
+/// shown settings.
+fn reload_settings(nirvana: Arc<Nirvana>) -> Task<Message> {
+    Task::future(async move { nirvana.desktop_settings().await.ok() })
+        .and_then(|settings| Task::done(Message::SettingsReloaded(settings)))
 }

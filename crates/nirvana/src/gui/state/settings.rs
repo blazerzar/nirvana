@@ -3,7 +3,7 @@ use std::time::Duration;
 use std::{fmt, io};
 
 use iced::Task;
-use nirvana_core::{DesktopSettings, IdleConfig, IdleMethod, Nirvana, NirvanaError};
+use nirvana_core::{DesktopSettings, IdleConfig, IdleMethod, Nirvana, NirvanaError, Theme};
 use tokio::sync::oneshot;
 use tracing::error;
 
@@ -104,6 +104,19 @@ impl State {
         } else {
             Task::none()
         }
+    }
+
+    /// Shows `settings` saved elsewhere and returns the theme if it changed.
+    /// The port field keeps what is typed unless the saved port changed. The
+    /// web server is not started or stopped.
+    pub(in crate::gui) fn reload(&mut self, settings: DesktopSettings) -> Option<Theme> {
+        let theme = settings.theme;
+        let port = settings.port;
+        let old = self.settings.replace(settings);
+        if old.as_ref().is_none_or(|old| old.port != port) {
+            self.reset_port_input();
+        }
+        old.is_none_or(|old| old.theme != theme).then_some(theme)
     }
 
     pub(in crate::gui) fn is_available(&self) -> bool {
@@ -369,6 +382,49 @@ mod tests {
         for input in ["0", "65536", "+80", "-1", "80a", " 80"] {
             assert!(!is_port_input(input), "{input}");
         }
+    }
+
+    fn settings(theme: Theme, port: u16) -> DesktopSettings {
+        DesktopSettings {
+            theme,
+            server: false,
+            port,
+            idle: IdleConfig::default(),
+        }
+    }
+
+    #[test]
+    fn reload_keeps_typed_port_when_saved_port_is_unchanged() {
+        let mut state = State::default();
+        state.reload(settings(Theme::System, 5167));
+        state.port_input = "516".into();
+
+        state.reload(settings(Theme::System, 5167));
+
+        assert_eq!(state.port_input(), "516");
+    }
+
+    #[test]
+    fn reload_shows_changed_saved_port() {
+        let mut state = State::default();
+        state.reload(settings(Theme::System, 5167));
+        state.port_input = "516".into();
+
+        state.reload(settings(Theme::System, 8080));
+
+        assert_eq!(state.port_input(), "8080");
+    }
+
+    #[test]
+    fn reload_returns_theme_only_when_it_changed() {
+        let mut state = State::default();
+
+        assert_eq!(state.reload(settings(Theme::Dark, 5167)), Some(Theme::Dark));
+        assert_eq!(state.reload(settings(Theme::Dark, 8080)), None);
+        assert_eq!(
+            state.reload(settings(Theme::Light, 8080)),
+            Some(Theme::Light)
+        );
     }
 
     /// Returns the state with the saved settings and port 0, so the server

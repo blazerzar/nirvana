@@ -338,8 +338,11 @@ decisions here (rounding, single active connection, …).
 - **First launch** (no profile): welcome copy, `[↵] open nirvana web ↗`, then
   a waiting state ("waiting for nirvana web…") with `open again`. A 3-step
   side panel (create profile, connect Jira or Linear, start tracking). The
-  start/stop buttons stay disabled. The desktop picks up the new profile by
-  itself.
+  start/stop buttons stay disabled until a profile is connected. The desktop
+  picks up the new profile by itself. A connection created while the setup is
+  shown moves it to the start tracking step, where start is enabled, until the
+  first slot is tracked. On launch, a profile with a connection skips the
+  setup.
 
 ### 6.3 Web screens (127.0.0.1:5167)
 

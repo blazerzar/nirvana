@@ -16,7 +16,15 @@ pub(super) fn setup<'a>(
     active_step: u8,
     web_available: bool,
 ) -> Element<'a, Message> {
-    let steps = column![
+    row![
+        welcome(web_available),
+        side_pane(steps(active_step), available_width)
+    ]
+    .into()
+}
+
+pub(super) fn steps<'a>(active_step: u8) -> Element<'a, Message> {
+    column![
         tracked_text(LABEL_CAPS, "SETUP · 3 STEPS", tertiary),
         step(
             1,
@@ -38,8 +46,8 @@ pub(super) fn setup<'a>(
         ),
     ]
     .spacing(space::S200)
-    .padding(Padding::from(space::S200).right(space::S250));
-    row![welcome(web_available), side_pane(steps, available_width)].into()
+    .padding(Padding::from(space::S200).right(space::S250))
+    .into()
 }
 
 fn step<'a>(

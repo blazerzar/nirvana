@@ -342,7 +342,7 @@ impl Gui {
                     Shortcut::ToggleScreen(screen) => {
                         return self.update(Message::ToggleScreen(screen));
                     }
-                    Shortcut::Start(message) if main_shown && self.is_set_up() => {
+                    Shortcut::Start(message) if main_shown && self.can_start() => {
                         return self.update(Message::Start(message));
                     }
                     Shortcut::Tracking(message) if main_shown => {
@@ -351,7 +351,7 @@ impl Gui {
                     Shortcut::Publish if main_shown && self.can_publish() => {
                         return self.update(Message::OpenModal(Modal::Publish));
                     }
-                    Shortcut::Recent(index) if main_shown && self.is_set_up() => {
+                    Shortcut::Recent(index) if main_shown && self.can_start() => {
                         if let Some(&recent) = self.tracking.recent().get(index) {
                             let start = tracking::Message::Start(recent.clone());
                             return self.update(Message::Tracking(start));
@@ -445,12 +445,18 @@ impl Gui {
         }
     }
 
-    /// Returns whether a profile is set up, which the start form and the
-    /// overview need.
+    /// Returns whether a profile is set up, which the overview needs.
     fn is_set_up(&self) -> bool {
         self.profile
             .as_ref()
             .is_some_and(|profile| profile.setup_step().is_none())
+    }
+
+    /// Returns whether a profile is set up or at the start tracking step.
+    fn can_start(&self) -> bool {
+        self.profile
+            .as_ref()
+            .is_some_and(|profile| matches!(profile.setup_step(), None | Some(3)))
     }
 
     /// Returns whether a profile is set up and has unpublished stopped slots.

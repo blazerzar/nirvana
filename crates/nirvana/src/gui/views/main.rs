@@ -3,7 +3,7 @@ use iced::{Element, Length, Size};
 
 use super::bottom_bar::bottom_bar;
 use super::listing::{full_pane, listing, side_pane};
-use super::setup::setup;
+use super::setup::{setup, steps};
 use super::start::start;
 use super::tracking::tracking;
 use super::with_toast;
@@ -47,6 +47,11 @@ pub(in crate::gui) fn main_screen<'a>(
 ) -> (Element<'a, Message>, Element<'a, Message>) {
     let setup_step = profile.and_then(ProfileState::setup_step);
     let body = responsive(move |size| match setup_step {
+        Some(3) if start_state.is_open() => row![
+            start(start_state, tracking_state),
+            side_pane(steps(3), size.width)
+        ]
+        .into(),
         Some(step) => setup(size.width, step, web_available),
         None if start_state.is_open() => row![
             start(start_state, tracking_state),
@@ -74,7 +79,7 @@ pub(in crate::gui) fn main_screen<'a>(
             tracking_state,
             listing_state.unpublished(),
             start_state.is_open(),
-            setup_step.is_some(),
+            setup_step.is_some_and(|step| step < 3),
         ),
     )
 }

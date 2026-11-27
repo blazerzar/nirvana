@@ -13,6 +13,8 @@ pub(in crate::gui) struct Profile {
     pub(in crate::gui) name: String,
     connections: usize,
     has_slots: bool,
+    /// A connection was created while the setup was shown.
+    connected_in_setup: bool,
     tested: usize,
     failed: usize,
 }
@@ -29,6 +31,7 @@ impl ProfileState {
         match self {
             Self::Missing => Some(1),
             Self::Active(profile) if profile.connections == 0 && !profile.has_slots => Some(2),
+            Self::Active(profile) if profile.connected_in_setup => Some(3),
             Self::Active(_) => None,
         }
     }
@@ -69,10 +72,15 @@ pub(in crate::gui) fn update(profile: &mut Option<ProfileState>, message: Messag
         Message::Missing => *profile = Some(ProfileState::Missing),
         Message::Failed(_) => {}
         Message::Loaded(name, connections, has_slots) => {
+            let in_setup = profile
+                .as_ref()
+                .and_then(ProfileState::setup_step)
+                .is_some();
             *profile = Some(ProfileState::Active(Profile {
                 name,
                 connections,
                 has_slots,
+                connected_in_setup: in_setup && connections > 0 && !has_slots,
                 tested: 0,
                 failed: 0,
             }));
@@ -80,6 +88,7 @@ pub(in crate::gui) fn update(profile: &mut Option<ProfileState>, message: Messag
         Message::Refreshed(has_slots) => {
             if let Some(ProfileState::Active(profile)) = profile {
                 profile.has_slots = has_slots;
+                profile.connected_in_setup &= !has_slots;
             }
         }
         Message::ConnectionTested(passed) => {
@@ -153,6 +162,7 @@ mod tests {
             name: "work".into(),
             connections,
             has_slots: false,
+            connected_in_setup: false,
             tested,
             failed,
         }
@@ -182,10 +192,56 @@ mod tests {
         assert_eq!(empty.setup_step(), Some(2));
     }
 
+    fn loaded(connections: usize, has_slots: bool) -> Message {
+        Message::Loaded("work".into(), connections, has_slots)
+    }
+
     #[test]
-    fn setup_is_done_with_connections() {
-        let connected = ProfileState::Active(profile(1, 0, 0));
-        assert_eq!(connected.setup_step(), None);
+    fn setup_is_done_with_connections_on_launch() {
+        let mut state = None;
+
+        update(&mut state, loaded(1, false));
+
+        assert_eq!(state.and_then(|state| state.setup_step()), None);
+    }
+
+    #[test]
+    fn setup_continues_at_start_step_after_connecting() {
+        let mut state = Some(ProfileState::Active(profile(0, 0, 0)));
+
+        update(&mut state, loaded(1, false));
+
+        assert_eq!(state.and_then(|state| state.setup_step()), Some(3));
+    }
+
+    #[test]
+    fn setup_continues_at_start_step_after_creating_connected_profile() {
+        let mut state = Some(ProfileState::Missing);
+
+        update(&mut state, loaded(1, false));
+
+        assert_eq!(state.and_then(|state| state.setup_step()), Some(3));
+    }
+
+    #[test]
+    fn setup_stays_at_start_step_after_another_connection() {
+        let mut state = Some(ProfileState::Active(profile(0, 0, 0)));
+        update(&mut state, loaded(1, false));
+
+        update(&mut state, loaded(2, false));
+
+        assert_eq!(state.and_then(|state| state.setup_step()), Some(3));
+    }
+
+    #[test]
+    fn setup_is_done_after_tracking_starts() {
+        let mut state = Some(ProfileState::Active(profile(0, 0, 0)));
+        update(&mut state, loaded(1, false));
+
+        update(&mut state, Message::Refreshed(true));
+        update(&mut state, Message::Refreshed(false));
+
+        assert_eq!(state.and_then(|state| state.setup_step()), None);
     }
 
     #[test]

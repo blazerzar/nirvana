@@ -14,7 +14,7 @@ use sea_orm::{
 };
 
 use crate::domain::{
-    Change, PublishState, PublishTarget, Slot, SlotTarget, StartResult, TargetState,
+    PublishState, PublishTarget, Slot, SlotTarget, StartResult, StopChange, TargetState,
     UnpublishedSummary,
 };
 use crate::errors::{DomainError, NirvanaError};
@@ -318,7 +318,8 @@ impl Nirvana {
 
     /// Edits the slot `id` of the active profile and returns it with its
     /// ticket. `key` moves the slot to that ticket, resolved like in
-    /// [`Nirvana::start_slot`]. Clearing `stopped_at` reopens the slot.
+    /// [`Nirvana::start_slot`]. `stopped_at` changes the stop as
+    /// described in [`StopChange`], from the new or the current start.
     ///
     /// # Errors
     ///
@@ -335,7 +336,7 @@ impl Nirvana {
         key: Option<&str>,
         connection: Option<&str>,
         started_at: Option<i64>,
-        stopped_at: Change<i64>,
+        stopped_at: StopChange,
     ) -> Result<Slot, NirvanaError> {
         let profile = self.find_active_profile().await?;
         let ticket = match key {
@@ -378,9 +379,10 @@ impl Nirvana {
 
         let started_at = started_at.unwrap_or(model.started_at);
         let stopped_at = match stopped_at {
-            Change::Skip => model.stopped_at,
-            Change::Clear => None,
-            Change::Set(stopped_at) => Some(stopped_at),
+            StopChange::Keep => model.stopped_at,
+            StopChange::Clear => None,
+            StopChange::At(stopped_at) => Some(stopped_at),
+            StopChange::After(duration) => Some(started_at.saturating_add(duration)),
         };
         reject_future_time(stopped_at.unwrap_or(started_at))?;
         if stopped_at.is_some_and(|stopped_at| stopped_at <= started_at) {
@@ -1783,7 +1785,7 @@ mod tests {
                 Some("NIR-2"),
                 None,
                 Some(now - 1200),
-                Change::Set(now - 600),
+                StopChange::At(now - 600),
             )
             .await
             .unwrap();
@@ -1807,7 +1809,7 @@ mod tests {
             .await;
 
         let edited = service
-            .edit_slot(slot.id, None, None, Some(now - 2400), Change::Skip)
+            .edit_slot(slot.id, None, None, Some(now - 2400), StopChange::Keep)
             .await
             .unwrap();
 
@@ -1828,7 +1830,7 @@ mod tests {
             .await;
 
         let err = service
-            .edit_slot(slot.id, None, None, Some(now - 900), Change::Skip)
+            .edit_slot(slot.id, None, None, Some(now - 900), StopChange::Keep)
             .await
             .unwrap_err();
 
@@ -1850,7 +1852,7 @@ mod tests {
             .await;
 
         let err = service
-            .edit_slot(slot.id, Some("NIR-2"), None, None, Change::Skip)
+            .edit_slot(slot.id, Some("NIR-2"), None, None, StopChange::Keep)
             .await
             .unwrap_err();
         assert!(matches!(
@@ -1859,7 +1861,13 @@ mod tests {
         ));
 
         let edited = service
-            .edit_slot(slot.id, Some("NIR-1"), None, Some(now - 900), Change::Skip)
+            .edit_slot(
+                slot.id,
+                Some("NIR-1"),
+                None,
+                Some(now - 900),
+                StopChange::Keep,
+            )
             .await
             .unwrap();
         assert_eq!(edited.model.ticket_id, ticket.id);
@@ -1878,7 +1886,7 @@ mod tests {
             .await;
 
         let err = service
-            .edit_slot(slot.id, None, None, Some(now - 900), Change::Skip)
+            .edit_slot(slot.id, None, None, Some(now - 900), StopChange::Keep)
             .await
             .unwrap_err();
 
@@ -1899,7 +1907,7 @@ mod tests {
             .await;
 
         let err = service
-            .edit_slot(slot.id + 1, None, None, None, Change::Clear)
+            .edit_slot(slot.id + 1, None, None, None, StopChange::Clear)
             .await
             .unwrap_err();
         assert!(matches!(
@@ -1909,13 +1917,42 @@ mod tests {
 
         service.use_profile("work").await;
         let err = service
-            .edit_slot(slot.id, None, None, None, Change::Clear)
+            .edit_slot(slot.id, None, None, None, StopChange::Clear)
             .await
             .unwrap_err();
         assert!(matches!(
             err,
             NirvanaError::Domain(DomainError::SlotNotFound(id)) if id == slot.id
         ));
+    }
+
+    #[tokio::test]
+    async fn edit_slot_stops_after_duration() {
+        let (service, [ticket, _]) = setup().await;
+        let now = Utc::now().timestamp();
+        let slot = service
+            .seed_slot(&ticket, now - 3600, Some(now - 3000))
+            .await;
+
+        let Slot { model, .. } = service
+            .edit_slot(slot.id, None, None, None, StopChange::After(1200))
+            .await
+            .unwrap();
+        assert_eq!(model.started_at, now - 3600);
+        assert_eq!(model.stopped_at, Some(now - 2400));
+
+        let Slot { model, .. } = service
+            .edit_slot(
+                slot.id,
+                None,
+                None,
+                Some(now - 1800),
+                StopChange::After(600),
+            )
+            .await
+            .unwrap();
+        assert_eq!(model.started_at, now - 1800);
+        assert_eq!(model.stopped_at, Some(now - 1200));
     }
 
     #[tokio::test]
@@ -1926,7 +1963,12 @@ mod tests {
             .seed_slot(&ticket, now - 1200, Some(now - 600))
             .await;
 
-        for stopped_at in [Change::Set(now - 1200), Change::Set(now - 1800)] {
+        for stopped_at in [
+            StopChange::At(now - 1200),
+            StopChange::At(now - 1800),
+            StopChange::After(0),
+            StopChange::After(-60),
+        ] {
             let err = service
                 .edit_slot(slot.id, None, None, None, stopped_at)
                 .await
@@ -1937,8 +1979,10 @@ mod tests {
             ));
         }
         for (started_at, stopped_at) in [
-            (None, Change::Set(now + 60)),
-            (Some(now + 60), Change::Clear),
+            (None, StopChange::At(now + 60)),
+            (Some(now + 60), StopChange::Clear),
+            (None, StopChange::After(1260)),
+            (None, StopChange::After(i64::MAX)),
         ] {
             let err = service
                 .edit_slot(slot.id, None, None, started_at, stopped_at)
@@ -1963,8 +2007,8 @@ mod tests {
         let running = service.seed_slot(&ticket, now - 600, None).await;
 
         for (started_at, stopped_at) in [
-            (Some(now - 3000), Change::Skip),
-            (None, Change::Set(now - 300)),
+            (Some(now - 3000), StopChange::Keep),
+            (None, StopChange::At(now - 300)),
         ] {
             let err = service
                 .edit_slot(second.id, None, None, started_at, stopped_at)
@@ -1997,7 +2041,7 @@ mod tests {
                 None,
                 None,
                 Some(now - 2400),
-                Change::Set(now - 600),
+                StopChange::At(now - 600),
             )
             .await
             .unwrap();
@@ -2013,7 +2057,7 @@ mod tests {
         let running = service.seed_slot(&ticket, now - 600, None).await;
 
         let edited = service
-            .edit_slot(running.id, None, None, Some(now - 1200), Change::Skip)
+            .edit_slot(running.id, None, None, Some(now - 1200), StopChange::Keep)
             .await
             .unwrap();
 
@@ -2035,7 +2079,7 @@ mod tests {
         assert!(service.running_slot().await.unwrap().is_none());
 
         let edited = service
-            .edit_slot(slot.id, None, None, None, Change::Clear)
+            .edit_slot(slot.id, None, None, None, StopChange::Clear)
             .await
             .unwrap();
 
@@ -2056,7 +2100,7 @@ mod tests {
         let running = service.seed_slot(&ticket, now - 600, None).await;
 
         let err = service
-            .edit_slot(slot.id, None, None, None, Change::Clear)
+            .edit_slot(slot.id, None, None, None, StopChange::Clear)
             .await
             .unwrap_err();
 
@@ -2078,7 +2122,7 @@ mod tests {
         let later = service.seed_slot(&ticket, now - 600, Some(now - 300)).await;
 
         let err = service
-            .edit_slot(slot.id, None, None, None, Change::Clear)
+            .edit_slot(slot.id, None, None, None, StopChange::Clear)
             .await
             .unwrap_err();
 

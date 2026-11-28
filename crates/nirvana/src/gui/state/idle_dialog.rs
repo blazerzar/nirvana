@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use iced::Task;
-use nirvana_core::{Change, Nirvana, NirvanaError, Slot};
+use nirvana_core::{Nirvana, NirvanaError, Slot, StopChange};
 use tracing::{error, info};
 
 use super::start::Recent;
@@ -519,7 +519,7 @@ async fn apply(nirvana: &Nirvana, slot_id: i64, step: Step) -> Result<(), Nirvan
                     Some(&ticket.key),
                     ticket.connection.as_deref(),
                     None,
-                    to.map_or(Change::Skip, Change::Set),
+                    to.map_or(StopChange::Keep, StopChange::At),
                 )
                 .await?;
             info!(

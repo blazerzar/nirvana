@@ -1,7 +1,7 @@
 use chrono::Utc;
 use nirvana_core::{
-    Change, ConnectionData, DomainError, Kind, Nirvana, NirvanaError, PublishState, SecretStore,
-    Slot, SlotTarget, TicketConnection, TicketSort,
+    ConnectionData, DomainError, Kind, Nirvana, NirvanaError, PublishState, SecretStore, Slot,
+    SlotTarget, StopChange, TicketConnection, TicketSort,
 };
 use tempfile::TempDir;
 
@@ -150,7 +150,7 @@ async fn edit_and_delete() {
             Some("KAR-1"),
             None,
             Some(now - 3000),
-            Change::Set(now - 1200),
+            StopChange::At(now - 1200),
         )
         .await
         .unwrap();
@@ -162,7 +162,7 @@ async fn edit_and_delete() {
     assert_eq!(state, PublishState::Unpublished);
 
     service
-        .edit_slot(id, None, None, None, Change::Clear)
+        .edit_slot(id, None, None, None, StopChange::Clear)
         .await
         .unwrap();
     let running = service.running_slot().await.unwrap().unwrap();

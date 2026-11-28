@@ -308,7 +308,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Slot endpoints: list, add, show, edit, delete.
 - [x] Ticket endpoints: list, load, sync, delete.
 - [x] Publish endpoint.
-- [ ] Core: `edit_slot` takes a duration and computes the stop from the
+- [x] Core: `edit_slot` takes a duration and computes the stop from the
       start read inside the edit transaction, so CLI and web do not read
       the start first.
 - [ ] Core: `delete_slot` checks pending publish entries after the slot is

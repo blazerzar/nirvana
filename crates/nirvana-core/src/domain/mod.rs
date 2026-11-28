@@ -38,10 +38,15 @@ pub enum Listen {
     AlreadyRunning,
 }
 
+/// How [`Nirvana::edit_slot`](crate::Nirvana::edit_slot) changes the stop
+/// of a slot.
 #[derive(Debug, Default)]
-pub enum Change<T> {
+pub enum StopChange {
     #[default]
-    Skip,
+    Keep,
+    /// Reopens the slot.
     Clear,
-    Set(T),
+    At(i64),
+    /// Stops the slot this many seconds after its start.
+    After(i64),
 }

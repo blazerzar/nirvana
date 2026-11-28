@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::get;
-use nirvana_core::{Change, Nirvana, PublishState, PublishTarget, SlotTarget, TargetState};
+use nirvana_core::{Nirvana, PublishState, PublishTarget, SlotTarget, StopChange, TargetState};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::web::api::{Error, Json, Path, Query};
@@ -233,23 +233,10 @@ async fn edit(
     }
     let stopped_at = match (edit.stopped_at, edit.duration) {
         (Some(_), Some(_)) => return Err(both_stop_and_duration()),
-        (Some(None), None) => Change::Clear,
-        (Some(Some(stopped_at)), None) => Change::Set(stopped_at),
-        (None, Some(duration)) => {
-            let started_at = match edit.started_at {
-                Some(started_at) => started_at,
-                None => {
-                    nirvana
-                        .get_slot(SlotTarget::Id(id))
-                        .await?
-                        .0
-                        .model
-                        .started_at
-                }
-            };
-            Change::Set(stop_after(started_at, duration)?)
-        }
-        (None, None) => Change::Skip,
+        (Some(None), None) => StopChange::Clear,
+        (Some(Some(stopped_at)), None) => StopChange::At(stopped_at),
+        (None, Some(duration)) => StopChange::After(duration),
+        (None, None) => StopChange::Keep,
     };
     let slot = nirvana
         .edit_slot(
@@ -569,7 +556,7 @@ mod tests {
             overflow,
             (
                 StatusCode::BAD_REQUEST,
-                json!({ "error": "duration is too large" })
+                json!({ "error": "slot time cannot be in the future" })
             )
         );
 

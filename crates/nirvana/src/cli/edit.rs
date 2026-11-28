@@ -1,5 +1,5 @@
 use console::{Term, style};
-use nirvana_core::{Change, Nirvana};
+use nirvana_core::{Nirvana, StopChange};
 use tracing::info;
 
 use crate::cli::time::{parse_duration, parse_time};
@@ -17,13 +17,13 @@ pub(crate) async fn run(args: EditArgs) -> anyhow::Result<()> {
     };
     let start = started_at.unwrap_or(slot.model.started_at);
     let stopped_at = match (args.stop.as_deref(), args.duration) {
-        (Some(""), _) => Change::Clear,
+        (Some(""), _) => StopChange::Clear,
         (Some(stop), _) => {
             let stop_date = local_date(slot.model.stopped_at.unwrap_or(start))?;
-            Change::Set(parse_time(stop, stop_date)?)
+            StopChange::At(parse_time(stop, stop_date)?)
         }
-        (None, Some(duration)) => Change::Set(start + parse_duration(&duration)?),
-        (None, None) => Change::Skip,
+        (None, Some(duration)) => StopChange::After(parse_duration(&duration)?),
+        (None, None) => StopChange::Keep,
     };
 
     let slot = service

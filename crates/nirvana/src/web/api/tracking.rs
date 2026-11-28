@@ -143,10 +143,6 @@ mod tests {
                 json!({ "ticket": "NIR-1", "at": at }),
             )
             .await;
-        let (_, status) = server.get("/api/tracking/status").await;
-        let (stopped, slot) = post_without_body(&server, "/api/tracking/stop").await;
-        let again = post_without_body(&server, "/api/tracking/stop").await;
-
         assert_eq!(started, StatusCode::OK);
         assert_eq!(body["stopped"], Value::Null);
         assert_eq!(body["started"]["ticket"]["key"], "NIR-1");
@@ -154,12 +150,20 @@ mod tests {
         assert_eq!(body["started"]["started_at"], at);
         assert_eq!(body["started"]["stopped_at"], Value::Null);
         assert!(body["started"]["uuid"].is_string(), "{body}");
+
+        let (_, status) = server.get("/api/tracking/status").await;
         assert_eq!(status["running"]["id"], body["started"]["id"]);
+
+        let (stopped, slot) = post_without_body(&server, "/api/tracking/stop").await;
         assert_eq!(stopped, StatusCode::OK);
         assert_eq!(slot["id"], body["started"]["id"]);
         assert!(slot["stopped_at"].is_i64(), "{slot}");
         assert!(slot["elapsed"].as_i64().unwrap() >= 600, "{slot}");
-        assert_eq!(again, (StatusCode::OK, Value::Null));
+
+        assert_eq!(
+            post_without_body(&server, "/api/tracking/stop").await,
+            (StatusCode::OK, Value::Null)
+        );
     }
 
     #[tokio::test]
@@ -192,14 +196,14 @@ mod tests {
         let (ambiguous, _) = server
             .post("/api/tracking/start", json!({ "ticket": "NIR-1" }))
             .await;
+        assert_eq!(ambiguous, StatusCode::CONFLICT);
+
         let (status, body) = server
             .post(
                 "/api/tracking/start",
                 json!({ "ticket": "NIR-1", "connection": TestConnection::Jira.name() }),
             )
             .await;
-
-        assert_eq!(ambiguous, StatusCode::CONFLICT);
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["started"]["ticket"]["connection_id"], jira);
     }
@@ -209,9 +213,9 @@ mod tests {
         let server = TestServer::empty().await;
 
         let (status, _) = server.get("/api/tracking/status").await;
-        let (stop, _) = post_without_body(&server, "/api/tracking/stop").await;
-
         assert_eq!(status, StatusCode::CONFLICT);
+
+        let (stop, _) = post_without_body(&server, "/api/tracking/stop").await;
         assert_eq!(stop, StatusCode::CONFLICT);
     }
 
@@ -243,12 +247,12 @@ mod tests {
         let (status, body) = server
             .post("/api/tracking/start", json!({ "ticket": "NIR-7" }))
             .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["started"]["ticket"]["title"], "Loaded title");
+
         let (missing, _) = server
             .post("/api/tracking/start", json!({ "ticket": "NIR-8" }))
             .await;
-
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["started"]["ticket"]["title"], "Loaded title");
         assert_eq!(missing, StatusCode::NOT_FOUND);
     }
 
@@ -276,6 +280,8 @@ mod tests {
         let server = server_with_tickets(&["NIR-1"]).await;
 
         let (none, _) = post_without_body(&server, "/api/tracking/resume").await;
+        assert_eq!(none, StatusCode::NOT_FOUND);
+
         server
             .post(
                 "/api/tracking/start",
@@ -283,13 +289,12 @@ mod tests {
             )
             .await;
         let (tracking, _) = post_without_body(&server, "/api/tracking/resume").await;
+        assert_eq!(tracking, StatusCode::CONFLICT);
+
         server
             .post("/api/tracking/stop", json!({ "at": minutes_ago(10) }))
             .await;
         let (resumed, slot) = post_without_body(&server, "/api/tracking/resume").await;
-
-        assert_eq!(none, StatusCode::NOT_FOUND);
-        assert_eq!(tracking, StatusCode::CONFLICT);
         assert_eq!(resumed, StatusCode::OK);
         assert_eq!(slot["ticket"]["key"], "NIR-1");
         assert_eq!(slot["stopped_at"], Value::Null);
@@ -300,6 +305,8 @@ mod tests {
         let server = server_with_tickets(&["NIR-1", "NIR-2"]).await;
 
         let (not_tracking, _) = post_without_body(&server, "/api/tracking/switch").await;
+        assert_eq!(not_tracking, StatusCode::CONFLICT);
+
         server
             .post(
                 "/api/tracking/start",
@@ -313,8 +320,6 @@ mod tests {
             )
             .await;
         let (switched, body) = post_without_body(&server, "/api/tracking/switch").await;
-
-        assert_eq!(not_tracking, StatusCode::CONFLICT);
         assert_eq!(switched, StatusCode::OK);
         assert_eq!(body["started"]["ticket"]["key"], "NIR-1");
         assert_eq!(body["stopped"]["id"], second["started"]["id"]);

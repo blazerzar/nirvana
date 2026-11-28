@@ -135,8 +135,6 @@ mod tests {
         let created = server
             .post("/api/profiles", json!({ "name": "work", "switch": true }))
             .await;
-        let (_, profiles) = server.get("/api/profiles").await;
-
         assert_eq!(
             created,
             (
@@ -144,6 +142,8 @@ mod tests {
                 json!({ "name": "work", "active": true })
             )
         );
+
+        let (_, profiles) = server.get("/api/profiles").await;
         assert_eq!(profiles, json!([{ "name": "work", "active": true }]));
     }
 
@@ -154,8 +154,6 @@ mod tests {
         let created = server
             .post("/api/profiles", json!({ "name": "home" }))
             .await;
-        let (_, profiles) = server.get("/api/profiles").await;
-
         assert_eq!(
             created,
             (
@@ -163,6 +161,8 @@ mod tests {
                 json!({ "name": "home", "active": false })
             )
         );
+
+        let (_, profiles) = server.get("/api/profiles").await;
         assert_eq!(
             profiles,
             json!([
@@ -179,8 +179,6 @@ mod tests {
         let duplicate = server
             .post("/api/profiles", json!({ "name": "work" }))
             .await;
-        let (empty, _) = server.post("/api/profiles", json!({ "name": " " })).await;
-
         assert_eq!(
             duplicate,
             (
@@ -188,6 +186,8 @@ mod tests {
                 json!({ "error": "profile 'work' already exists" })
             )
         );
+
+        let (empty, _) = server.post("/api/profiles", json!({ "name": " " })).await;
         assert_eq!(empty, StatusCode::BAD_REQUEST);
     }
 
@@ -198,10 +198,10 @@ mod tests {
         let (malformed, malformed_body) = server
             .send(Method::POST, "/api/profiles", Some("{".to_string()))
             .await;
-        let (missing, missing_body) = server.post("/api/profiles", json!({})).await;
-
         assert_eq!(malformed, StatusCode::BAD_REQUEST);
         assert!(malformed_body["error"].is_string(), "{malformed_body}");
+
+        let (missing, missing_body) = server.post("/api/profiles", json!({})).await;
         assert_eq!(missing, StatusCode::UNPROCESSABLE_ENTITY);
         assert!(missing_body["error"].is_string(), "{missing_body}");
     }
@@ -211,11 +211,12 @@ mod tests {
         let server = server_with(&["work", "home"]).await;
 
         let switched = server.post("/api/profiles/work/switch", json!({})).await;
-        let again = server.post("/api/profiles/work/switch", json!({})).await;
-        let (missing, _) = server.post("/api/profiles/nope/switch", json!({})).await;
-
         assert_eq!(switched, (StatusCode::OK, json!({ "switched": true })));
+
+        let again = server.post("/api/profiles/work/switch", json!({})).await;
         assert_eq!(again, (StatusCode::OK, json!({ "switched": false })));
+
+        let (missing, _) = server.post("/api/profiles/nope/switch", json!({})).await;
         assert_eq!(missing, StatusCode::NOT_FOUND);
     }
 
@@ -226,13 +227,14 @@ mod tests {
         let renamed = server
             .patch("/api/profiles/work", json!({ "name": "office" }))
             .await;
+        assert_eq!(renamed, (StatusCode::NO_CONTENT, json!(null)));
+
         let (taken, _) = server
             .patch("/api/profiles/office", json!({ "name": "home" }))
             .await;
-        let (_, profiles) = server.get("/api/profiles").await;
-
-        assert_eq!(renamed, (StatusCode::NO_CONTENT, json!(null)));
         assert_eq!(taken, StatusCode::CONFLICT);
+
+        let (_, profiles) = server.get("/api/profiles").await;
         assert_eq!(
             profiles,
             json!([
@@ -249,9 +251,9 @@ mod tests {
         let renamed = server
             .patch("/api/profiles/work", json!({ "name": "office" }))
             .await;
-        let (_, profiles) = server.get("/api/profiles").await;
-
         assert_eq!(renamed, (StatusCode::NO_CONTENT, json!(null)));
+
+        let (_, profiles) = server.get("/api/profiles").await;
         assert_eq!(profiles, json!([{ "name": "office", "active": true }]));
     }
 
@@ -260,9 +262,9 @@ mod tests {
         let server = server_with(&["work", "home"]).await;
 
         let deleted = server.delete("/api/profiles/home").await;
-        let last = server.delete("/api/profiles/work").await;
-
         assert_eq!(deleted, (StatusCode::OK, json!({ "active": "work" })));
+
+        let last = server.delete("/api/profiles/work").await;
         assert_eq!(last, (StatusCode::OK, json!({ "active": null })));
     }
 }

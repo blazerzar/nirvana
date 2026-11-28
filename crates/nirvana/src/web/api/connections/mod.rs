@@ -294,17 +294,19 @@ mod tests {
         let renamed = server
             .patch("/api/connections/Test%20Linear", json!({ "name": "Work" }))
             .await;
+        assert_eq!(renamed, (StatusCode::NO_CONTENT, Value::Null));
+
         let (missing, _) = server
             .patch("/api/connections/Test%20Linear", json!({ "name": "Other" }))
             .await;
+        assert_eq!(missing, StatusCode::NOT_FOUND);
+
         let (identity, _) = server
             .patch("/api/connections/Work", json!({ "identity": "me" }))
             .await;
-        let (_, connections) = server.get("/api/connections").await;
-
-        assert_eq!(renamed, (StatusCode::NO_CONTENT, Value::Null));
-        assert_eq!(missing, StatusCode::NOT_FOUND);
         assert_eq!(identity, StatusCode::BAD_REQUEST);
+
+        let (_, connections) = server.get("/api/connections").await;
         assert_eq!(connections[0]["name"], "Work");
     }
 
@@ -315,13 +317,14 @@ mod tests {
         let (invalid, _) = server
             .delete("/api/connections/Test%20Linear?with_tickets=nope")
             .await;
+        assert_eq!(invalid, StatusCode::BAD_REQUEST);
+
         let deleted = server
             .delete("/api/connections/Test%20Linear?with_tickets=true")
             .await;
-        let (missing, _) = server.delete("/api/connections/Test%20Linear").await;
-
-        assert_eq!(invalid, StatusCode::BAD_REQUEST);
         assert_eq!(deleted, (StatusCode::NO_CONTENT, Value::Null));
+
+        let (missing, _) = server.delete("/api/connections/Test%20Linear").await;
         assert_eq!(missing, StatusCode::NOT_FOUND);
         assert_eq!(
             server.get("/api/connections").await,
@@ -337,11 +340,11 @@ mod tests {
 
         mock_ping(&mock, Kind::JiraCloud, true).await;
         let passed = server.post("/api/connections/Jira/test", json!({})).await;
+        assert_eq!(passed, (StatusCode::NO_CONTENT, Value::Null));
+
         mock.reset().await;
         mock_ping(&mock, Kind::JiraCloud, false).await;
         let rejected = server.post("/api/connections/Jira/test", json!({})).await;
-
-        assert_eq!(passed, (StatusCode::NO_CONTENT, Value::Null));
         assert_eq!(
             rejected,
             (

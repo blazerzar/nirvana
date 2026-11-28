@@ -73,19 +73,20 @@ mod tests {
         let server = TestServer::new(&[Jira]).await;
 
         let defaults = server.get("/api/connections/Test%20Jira/settings").await;
+        assert_eq!(
+            defaults,
+            (StatusCode::OK, json!({ "publish": true, "squash": false }))
+        );
+
         let edited = server
             .patch(
                 "/api/connections/Test%20Jira/settings",
                 json!({ "squash": true }),
             )
             .await;
-        let after = server.get("/api/connections/Test%20Jira/settings").await;
-
-        assert_eq!(
-            defaults,
-            (StatusCode::OK, json!({ "publish": true, "squash": false }))
-        );
         assert_eq!(edited, (StatusCode::NO_CONTENT, json!(null)));
+
+        let after = server.get("/api/connections/Test%20Jira/settings").await;
         assert_eq!(
             after,
             (StatusCode::OK, json!({ "publish": true, "squash": true }))
@@ -97,6 +98,11 @@ mod tests {
         let server = TestServer::new(&[Linear]).await;
 
         let defaults = server.get("/api/connections/Test%20Linear/settings").await;
+        assert_eq!(
+            defaults,
+            (StatusCode::OK, json!({ "publish": false, "squash": false }))
+        );
+
         server
             .patch(
                 "/api/connections/Test%20Linear/settings",
@@ -104,11 +110,6 @@ mod tests {
             )
             .await;
         let after = server.get("/api/connections/Test%20Linear/settings").await;
-
-        assert_eq!(
-            defaults,
-            (StatusCode::OK, json!({ "publish": false, "squash": false }))
-        );
         assert_eq!(
             after,
             (StatusCode::OK, json!({ "publish": true, "squash": false }))
@@ -120,11 +121,11 @@ mod tests {
         let server = TestServer::new(&[]).await;
 
         let (shown, _) = server.get("/api/connections/nope/settings").await;
+        assert_eq!(shown, StatusCode::NOT_FOUND);
+
         let (edited, _) = server
             .patch("/api/connections/nope/settings", json!({ "publish": true }))
             .await;
-
-        assert_eq!(shown, StatusCode::NOT_FOUND);
         assert_eq!(edited, StatusCode::NOT_FOUND);
     }
 }

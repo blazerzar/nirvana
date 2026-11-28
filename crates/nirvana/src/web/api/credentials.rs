@@ -212,34 +212,38 @@ mod tests {
                 json!({ "to": "keyring" }),
             )
             .await;
+        assert_eq!(moved, (StatusCode::NO_CONTENT, Value::Null));
+
         let (again, _) = server
             .post(
                 "/api/credentials/Test%20Linear/move",
                 json!({ "to": "keyring" }),
             )
             .await;
+        assert_eq!(again, StatusCode::CONFLICT);
+
         let (env, _) = server
             .post(
                 "/api/credentials/Test%20Linear/move",
                 json!({ "to": "env" }),
             )
             .await;
+        assert_eq!(env, StatusCode::BAD_REQUEST);
+
         let (unknown, _) = server
             .post(
                 "/api/credentials/Test%20Linear/move",
                 json!({ "to": "nope" }),
             )
             .await;
+        assert_eq!(unknown, StatusCode::BAD_REQUEST);
+
         let (missing, _) = server
             .post("/api/credentials/nope/move", json!({ "to": "keyring" }))
             .await;
-        let (_, credentials) = server.get("/api/credentials").await;
-
-        assert_eq!(moved, (StatusCode::NO_CONTENT, Value::Null));
-        assert_eq!(again, StatusCode::CONFLICT);
-        assert_eq!(env, StatusCode::BAD_REQUEST);
-        assert_eq!(unknown, StatusCode::BAD_REQUEST);
         assert_eq!(missing, StatusCode::NOT_FOUND);
+
+        let (_, credentials) = server.get("/api/credentials").await;
         assert_eq!(credentials[0]["storage"], "keyring");
         assert!(credentials[0]["account"].is_string(), "{credentials}");
     }

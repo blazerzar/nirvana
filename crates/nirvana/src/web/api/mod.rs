@@ -3,6 +3,7 @@ mod credentials;
 mod error;
 mod info;
 mod json;
+mod path;
 mod profiles;
 mod query;
 mod slots;
@@ -15,6 +16,7 @@ use axum::http::StatusCode;
 pub(super) use error::Error;
 use json::Json;
 use nirvana_core::Nirvana;
+use path::Path;
 use query::Query;
 
 pub(super) fn router() -> Router<Arc<Nirvana>> {
@@ -24,6 +26,7 @@ pub(super) fn router() -> Router<Arc<Nirvana>> {
         .merge(connections::router())
         .merge(credentials::router())
         .merge(tracking::router())
+        .merge(slots::router())
         .fallback(not_found)
 }
 

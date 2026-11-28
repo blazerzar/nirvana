@@ -305,15 +305,25 @@ thorough review to make sure we are not bringing any problems into the next stag
       unsaved connection.
 - [x] Credential endpoints.
 - [x] Tracking endpoints: status, start, stop, resume, switch.
-- [ ] Slot endpoints: list, add, show, edit, delete.
+- [x] Slot endpoints: list, add, show, edit, delete.
 - [ ] Ticket endpoints: list, load, sync, delete.
 - [ ] Publish endpoint.
 - [ ] Config endpoints.
 - [ ] Logs endpoints, with core reading logs from the instance paths.
+- [ ] Core: `edit_slot` takes a duration and computes the stop from the
+      start read inside the edit transaction, so CLI and web do not read
+      the start first.
+- [ ] Core: `delete_slot` checks pending publish entries after the slot is
+      found in the active profile, so a slot of another profile is not found
+      instead of being published.
 - [x] Analyze design if we should put it in nirvana or core: nirvana
       (implementation guide §3 #10).
 - [x] Axum server bound to 127.0.0.1, Host and Origin checks, never return tokens.
 - [x] Default port 5167, configurable.
+- [ ] Core: web key in `web.key` in the data dir (`0600`), created when
+      missing, and `nirvana key [--rotate]` (implementation guide §3 #36).
+- [ ] Require the web key on `/api`, GUI and `nirvana serve` open the web
+      with `#key=`, pages keep it in `localStorage`.
 
 ## GUI
 

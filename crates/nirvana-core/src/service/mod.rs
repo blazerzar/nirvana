@@ -98,7 +98,13 @@ impl Nirvana {
     /// Reads the token of `connection` and builds its integration.
     async fn integration(&self, connection: &Connection) -> Result<Integration, NirvanaError> {
         let token = read_credential(&self.keyring, connection.model.id, &self.db).await?;
-        Integration::new(connection, self.http()?, token)
+        Integration::new(
+            connection.kind,
+            &connection.model.host,
+            connection.model.identity.clone(),
+            self.http()?,
+            token,
+        )
     }
 
     /// Returns the config for a change. Hold the guard until the changed

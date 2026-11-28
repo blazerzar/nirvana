@@ -1,9 +1,10 @@
 //! Clients for the backends behind connections.
 //!
-//! An [`Integration`] is built from a [`Connection`] and its token, with one
-//! variant per backend. Every integration can test its connection, fetch an
-//! issue title and publish time. Issue URLs need no client and are built by
-//! [`Connection::issue_url`].
+//! An [`Integration`] is built from a connection kind, host, identity and
+//! token, with one variant per backend. Every integration can test its
+//! connection, fetch an issue title and publish time. Issue URLs need no
+//! client and are built by
+//! [`Connection::issue_url`](crate::domain::Connection::issue_url).
 
 pub(crate) mod jira;
 pub(crate) mod linear;
@@ -19,7 +20,7 @@ use secrecy::SecretString;
 use thiserror::Error;
 use tracing::debug;
 
-use crate::domain::{Connection, Kind};
+use crate::domain::{Kind, host_url};
 use crate::errors::{DomainError, NirvanaError, error_chain};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -63,19 +64,17 @@ pub(crate) enum Integration {
 
 impl Integration {
     pub fn new(
-        connection: &Connection,
+        kind: Kind,
+        host: &str,
+        identity: Option<String>,
         client: reqwest::Client,
         token: SecretString,
     ) -> Result<Self, NirvanaError> {
-        let host_url = connection.host_url();
-        let invalid_host = || DomainError::InvalidHost(connection.model.host.clone());
-        let integration = match connection.kind {
+        let host_url = host_url(host);
+        let invalid_host = || DomainError::InvalidHost(host.to_owned());
+        let integration = match kind {
             Kind::JiraCloud => {
-                let email = connection
-                    .model
-                    .identity
-                    .clone()
-                    .ok_or(DomainError::MissingIdentity(connection.kind))?;
+                let email = identity.ok_or(DomainError::MissingIdentity(kind))?;
                 Self::Jira(JiraIntegration::new(
                     client,
                     jira::api_url(&host_url).ok_or_else(invalid_host)?,

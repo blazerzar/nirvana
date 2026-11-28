@@ -8,6 +8,7 @@ mod slot;
 mod ticket;
 
 pub use config::{ConfigEntry, DesktopSettings};
+pub(crate) use connection::host_url;
 pub use connection::{
     Connection, ConnectionData, ConnectionEdit, JiraSettings, JiraSettingsEdit, Kind,
     LinearSettings, LinearSettingsEdit, Settings, SettingsEdit,

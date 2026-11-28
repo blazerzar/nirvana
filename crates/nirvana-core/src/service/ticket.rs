@@ -103,7 +103,13 @@ impl Nirvana {
         for (index, connection) in connections.into_iter().enumerate() {
             let integration =
                 match read_credential(&self.keyring, connection.model.id, &self.db).await {
-                    Ok(token) => Integration::new(&connection, client.clone(), token),
+                    Ok(token) => Integration::new(
+                        connection.kind,
+                        &connection.model.host,
+                        connection.model.identity.clone(),
+                        client.clone(),
+                        token,
+                    ),
                     Err(NirvanaError::Db(e)) => return Err(NirvanaError::Db(e)),
                     Err(e) => Err(e),
                 };

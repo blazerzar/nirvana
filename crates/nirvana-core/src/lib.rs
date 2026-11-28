@@ -16,6 +16,7 @@ mod storage;
 pub use config::{IdleConfig, IdleMethod, Theme};
 pub use domain::*;
 pub use errors::{DomainError, NirvanaError};
+pub use integration::IntegrationError;
 pub use logging::file_layer;
-pub use secrets::selectable_stores;
+pub use secrets::{SecretError, selectable_stores};
 pub use service::Nirvana;

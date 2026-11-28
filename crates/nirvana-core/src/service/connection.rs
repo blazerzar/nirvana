@@ -14,12 +14,14 @@ use sea_orm::{
     ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait,
     QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set, SqlErr, TransactionTrait,
 };
+use secrecy::SecretString;
 use tracing::debug;
 
 use crate::domain::{
     Connection, ConnectionData, ConnectionEdit, Kind, SecretStore, Settings, SettingsEdit,
 };
 use crate::errors::{DomainError, NirvanaError};
+use crate::integration::Integration;
 use crate::secrets::{delete_from_keychain, store_secret};
 use crate::service::Nirvana;
 
@@ -337,8 +339,33 @@ impl Nirvana {
         Ok(())
     }
 
+    /// Tests a connection that is not saved by pinging its backend with
+    /// `token`. The database and the keyring are not used.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a Jira Cloud connection has no identity, a Jira DC
+    /// or Linear connection has one, the host is invalid, the HTTP client is
+    /// unavailable, or the backend cannot be reached or rejects the token.
+    pub async fn test_new_connection(
+        &self,
+        kind: Kind,
+        host: &str,
+        identity: Option<String>,
+        token: SecretString,
+    ) -> Result<(), NirvanaError> {
+        kind.validate_identity(identity.as_deref())?;
+        let host = normalize_host(host);
+
+        debug!(%kind, %host, "testing new connection");
+        Integration::new(kind, &host, identity, self.http()?, token)?
+            .test_connection()
+            .await?;
+        Ok(())
+    }
+
     /// Tests the connection named `name` in the active profile by reading its
-    /// token and signing in to its backend.
+    /// token and pinging its backend.
     ///
     /// # Errors
     ///

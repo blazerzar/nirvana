@@ -53,11 +53,7 @@ impl Connection {
 
     /// Returns the host as a URL, over HTTPS unless it has a scheme.
     pub fn host_url(&self) -> String {
-        let host = &self.model.host;
-        match host.starts_with("http://") || host.starts_with("https://") {
-            true => host.clone(),
-            false => format!("https://{host}"),
-        }
+        host_url(&self.model.host)
     }
 
     pub fn issue_url(&self, ticket_key: &str) -> String {
@@ -66,6 +62,14 @@ impl Connection {
             Kind::JiraCloud | Kind::JiraDc => format!("{host_url}/browse/{ticket_key}"),
             Kind::Linear => format!("{host_url}/issue/{ticket_key}"),
         }
+    }
+}
+
+/// Returns `host` as a URL, over HTTPS unless it has a scheme.
+pub(crate) fn host_url(host: &str) -> String {
+    match host.starts_with("http://") || host.starts_with("https://") {
+        true => host.to_owned(),
+        false => format!("https://{host}"),
     }
 }
 

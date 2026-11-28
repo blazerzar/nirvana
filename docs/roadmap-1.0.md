@@ -297,7 +297,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 
 ## API
 
-- [ ] Core: test a connection before saving it (`test_new_connection`),
+- [x] Core: test a connection before saving it (`test_new_connection`),
       export `IntegrationError` and `SecretError`.
 - [ ] API base (error status mapping, JSON and query extractors, info as in
       `nirvana info`) and profile endpoints.

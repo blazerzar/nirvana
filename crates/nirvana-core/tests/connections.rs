@@ -1,10 +1,13 @@
 use chrono::Utc;
+use nirvana_core::mock::mock_ping;
 use nirvana_core::{
-    ConnectionData, ConnectionEdit, DomainError, JiraSettings, JiraSettingsEdit, Kind, Nirvana,
-    NirvanaError, SecretLocation, SecretStore, Settings, SettingsEdit, TicketConnection,
-    TicketSort,
+    ConnectionData, ConnectionEdit, DomainError, IntegrationError, JiraSettings, JiraSettingsEdit,
+    Kind, Nirvana, NirvanaError, SecretLocation, SecretStore, Settings, SettingsEdit,
+    TicketConnection, TicketSort,
 };
 use tempfile::TempDir;
+use wiremock::matchers::any;
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 struct Setup {
     service: Nirvana,
@@ -256,4 +259,76 @@ async fn connection_names_are_unique_per_profile() {
         .map(|connection| connection.model.name)
         .collect();
     assert_eq!(names, ["Linear", "Other"]);
+}
+
+fn identity_of(kind: Kind) -> Option<String> {
+    (kind == Kind::JiraCloud).then(|| "me@example.com".to_string())
+}
+
+#[tokio::test]
+async fn new_connection_test_pings_without_saving() {
+    let Setup { service, _dir } = setup().await;
+    for kind in [Kind::JiraCloud, Kind::JiraDc, Kind::Linear] {
+        let mock = MockServer::start().await;
+        mock_ping(&mock, kind, true).await;
+
+        service
+            .test_new_connection(kind, &mock.uri(), identity_of(kind), "token".into())
+            .await
+            .unwrap();
+    }
+
+    assert!(service.list_connections().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn new_connection_test_reports_rejected_token() {
+    let Setup { service, _dir } = setup().await;
+    for kind in [Kind::JiraCloud, Kind::Linear] {
+        let mock = MockServer::start().await;
+        mock_ping(&mock, kind, false).await;
+
+        let err = service
+            .test_new_connection(kind, &mock.uri(), identity_of(kind), "token".into())
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err, NirvanaError::Integration(IntegrationError::Auth(_))),
+            "{kind}: {err:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn new_connection_test_checks_identity_before_pinging() {
+    let Setup { service, _dir } = setup().await;
+    let mock = MockServer::start().await;
+    Mock::given(any())
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&mock)
+        .await;
+
+    let err = service
+        .test_new_connection(Kind::JiraCloud, &mock.uri(), None, "token".into())
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        NirvanaError::Domain(DomainError::MissingIdentity(Kind::JiraCloud))
+    ));
+    let err = service
+        .test_new_connection(
+            Kind::JiraDc,
+            &mock.uri(),
+            Some("me".to_string()),
+            "token".into(),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        NirvanaError::Domain(DomainError::UnexpectedIdentity(Kind::JiraDc))
+    ));
 }

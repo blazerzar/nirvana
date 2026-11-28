@@ -81,3 +81,33 @@ pub async fn mock_comment(server: &MockServer, key: &str, duration: &str) {
         .mount(server)
         .await;
 }
+
+/// Mocks the ping of a `kind` connection, an authenticated request that
+/// accepts the token or rejects it. One ping is expected.
+pub async fn mock_ping(server: &MockServer, kind: Kind, accepted: bool) {
+    let (request, response) = match kind {
+        Kind::Linear => (
+            Mock::given(method("POST"))
+                .and(path("/graphql"))
+                .and(body_string_contains("viewer")),
+            ResponseTemplate::new(200).set_body_json(match accepted {
+                true => json!({ "data": { "viewer": { "id": "1" } } }),
+                false => json!({
+                    "data": null,
+                    "errors": [{
+                        "message": "Authentication required",
+                        "extensions": { "code": "AUTHENTICATION_ERROR" },
+                    }],
+                }),
+            }),
+        ),
+        Kind::JiraCloud | Kind::JiraDc => (
+            Mock::given(method("GET")).and(path("/rest/api/2/myself")),
+            match accepted {
+                true => ResponseTemplate::new(200).set_body_json(json!({})),
+                false => ResponseTemplate::new(401),
+            },
+        ),
+    };
+    request.respond_with(response).expect(1).mount(server).await;
+}

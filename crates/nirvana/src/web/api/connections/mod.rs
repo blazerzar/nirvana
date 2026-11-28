@@ -1,0 +1,409 @@
+mod settings;
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::routing::{get, patch, post};
+use nirvana_core::{ConnectionData, ConnectionEdit, Kind, Nirvana, NirvanaError, SecretStore};
+use secrecy::SecretString;
+use serde::{Deserialize, Serialize};
+use settings::Settings;
+
+use crate::web::api::{Error, Json, Query};
+
+pub(super) fn router() -> Router<Arc<Nirvana>> {
+    Router::new()
+        .route("/connections", get(list).post(add))
+        .route("/connections/{name}", patch(edit).delete(delete))
+        .route("/connections/{name}/test", post(test))
+        .route("/connection-tests", post(test_new))
+        .merge(settings::router())
+}
+
+#[derive(Serialize)]
+struct Connection {
+    name: String,
+    kind: &'static str,
+    host: String,
+    identity: Option<String>,
+    storage: String,
+    settings: Settings,
+}
+
+impl From<nirvana_core::Connection> for Connection {
+    fn from(connection: nirvana_core::Connection) -> Self {
+        Self {
+            name: connection.model.name,
+            kind: connection.kind.as_str(),
+            host: connection.model.host,
+            identity: connection.model.identity,
+            storage: connection.secret_store.to_string(),
+            settings: Settings::from(&connection.settings),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct NewConnection {
+    name: String,
+    kind: String,
+    host: String,
+    identity: Option<String>,
+    storage: Option<String>,
+    token: SecretString,
+}
+
+#[derive(Deserialize)]
+struct Edit {
+    name: Option<String>,
+    host: Option<String>,
+    identity: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Delete {
+    #[serde(default)]
+    with_tickets: bool,
+}
+
+#[derive(Deserialize)]
+struct NewConnectionTest {
+    kind: String,
+    host: String,
+    identity: Option<String>,
+    token: SecretString,
+}
+
+async fn list(State(nirvana): State<Arc<Nirvana>>) -> Result<Json<Vec<Connection>>, Error> {
+    let connections = nirvana.list_connections().await?;
+    Ok(Json(
+        connections.into_iter().map(Connection::from).collect(),
+    ))
+}
+
+async fn add(
+    State(nirvana): State<Arc<Nirvana>>,
+    Json(new): Json<NewConnection>,
+) -> Result<(StatusCode, Json<Connection>), Error> {
+    let secret_store = match new.storage {
+        Some(storage) => storage.parse::<SecretStore>().map_err(|_| {
+            Error::new(
+                StatusCode::BAD_REQUEST,
+                format!("unsupported secret store: {storage}"),
+            )
+        })?,
+        None if nirvana.keyring_status().await.is_ok() => SecretStore::Keyring,
+        None => SecretStore::Plaintext,
+    };
+    let connection = nirvana
+        .add_connection(ConnectionData {
+            name: new.name,
+            kind: new.kind.parse::<Kind>().map_err(NirvanaError::from)?,
+            host: new.host,
+            identity: new.identity,
+            secret_store,
+            token: new.token,
+        })
+        .await?;
+    Ok((StatusCode::CREATED, Json(connection.into())))
+}
+
+async fn edit(
+    State(nirvana): State<Arc<Nirvana>>,
+    Path(name): Path<String>,
+    Json(edit): Json<Edit>,
+) -> Result<StatusCode, Error> {
+    let edit = ConnectionEdit {
+        name: edit.name,
+        host: edit.host,
+        identity: edit.identity,
+    };
+    nirvana.edit_connection(&name, edit).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete(
+    State(nirvana): State<Arc<Nirvana>>,
+    Path(name): Path<String>,
+    Query(delete): Query<Delete>,
+) -> Result<StatusCode, Error> {
+    nirvana
+        .delete_connection(&name, delete.with_tickets)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn test(
+    State(nirvana): State<Arc<Nirvana>>,
+    Path(name): Path<String>,
+) -> Result<StatusCode, Error> {
+    nirvana.test_connection(&name).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn test_new(
+    State(nirvana): State<Arc<Nirvana>>,
+    Json(test): Json<NewConnectionTest>,
+) -> Result<StatusCode, Error> {
+    let kind = test.kind.parse::<Kind>().map_err(NirvanaError::from)?;
+    nirvana
+        .test_new_connection(kind, &test.host, test.identity, test.token)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use nirvana_core::mock::mock_ping;
+    use serde_json::{Value, json};
+    use wiremock::matchers::any;
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    use super::*;
+    use crate::web::testing::TestServer;
+
+    /// Returns a server with the active profile `work`.
+    pub(in crate::web::api) async fn server() -> TestServer {
+        let server = TestServer::new().await;
+        let (status, _) = server
+            .post("/api/profiles", json!({ "name": "work", "switch": true }))
+            .await;
+        assert_eq!(status, StatusCode::CREATED);
+        server
+    }
+
+    pub(in crate::web::api) fn jira(host: &str) -> Value {
+        json!({
+            "name": "Jira",
+            "kind": "jira-cloud",
+            "host": host,
+            "identity": "me@example.com",
+            "token": "secret-token",
+        })
+    }
+
+    pub(in crate::web::api) fn linear(host: &str) -> Value {
+        json!({
+            "name": "Linear",
+            "kind": "linear",
+            "host": host,
+            "token": "secret-token",
+        })
+    }
+
+    fn with(mut body: Value, key: &str, value: Value) -> Value {
+        body[key] = value;
+        body
+    }
+
+    #[tokio::test]
+    async fn lists_no_connections_in_an_empty_profile() {
+        let server = server().await;
+
+        assert_eq!(
+            server.get("/api/connections").await,
+            (StatusCode::OK, json!([]))
+        );
+    }
+
+    #[tokio::test]
+    async fn adding_without_an_active_profile_is_a_conflict() {
+        let server = TestServer::new().await;
+
+        let added = server
+            .post("/api/connections", jira("x.atlassian.net"))
+            .await;
+
+        assert_eq!(
+            added,
+            (
+                StatusCode::CONFLICT,
+                json!({ "error": "no active profile" })
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn adds_connection_to_the_keyring_by_default() {
+        let server = server().await;
+
+        let added = server
+            .post("/api/connections", jira(" https://x.atlassian.net/ "))
+            .await;
+        let (_, connections) = server.get("/api/connections").await;
+
+        let expected = json!({
+            "name": "Jira",
+            "kind": "jira-cloud",
+            "host": "x.atlassian.net",
+            "identity": "me@example.com",
+            "storage": "keyring",
+            "settings": { "publish": true, "squash": false },
+        });
+        assert_eq!(added, (StatusCode::CREATED, expected.clone()));
+        assert_eq!(connections, json!([expected]));
+    }
+
+    #[tokio::test]
+    async fn adds_connection_to_the_given_store() {
+        let server = server().await;
+        let body = with(linear("linear.app/nirvana"), "storage", json!("plaintext"));
+
+        let (status, added) = server.post("/api/connections", body).await;
+
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(added["storage"], "plaintext");
+    }
+
+    #[tokio::test]
+    async fn rejects_invalid_connections() {
+        let server = server().await;
+        server
+            .post("/api/connections", jira("x.atlassian.net"))
+            .await;
+
+        for (body, status) in [
+            (
+                with(linear("linear.app/x"), "storage", json!("nope")),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                with(linear("linear.app/x"), "kind", json!("nope")),
+                StatusCode::BAD_REQUEST,
+            ),
+            (
+                with(jira("x.atlassian.net"), "identity", Value::Null),
+                StatusCode::BAD_REQUEST,
+            ),
+            (jira("x.atlassian.net"), StatusCode::CONFLICT),
+        ] {
+            let (actual, error) = server.post("/api/connections", body.clone()).await;
+
+            assert_eq!(actual, status, "{body}: {error}");
+            assert!(error["error"].is_string(), "{error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn responses_never_contain_the_token() {
+        let server = server().await;
+
+        let (_, added) = server
+            .post("/api/connections", jira("x.atlassian.net"))
+            .await;
+        let (_, connections) = server.get("/api/connections").await;
+
+        for body in [added, connections] {
+            assert!(!body.to_string().contains("secret-token"), "{body}");
+        }
+    }
+
+    #[tokio::test]
+    async fn edits_connection() {
+        let server = server().await;
+        server
+            .post("/api/connections", linear("linear.app/nirvana"))
+            .await;
+
+        let renamed = server
+            .patch("/api/connections/Linear", json!({ "name": "Work" }))
+            .await;
+        let (missing, _) = server
+            .patch("/api/connections/Linear", json!({ "name": "Other" }))
+            .await;
+        let (identity, _) = server
+            .patch("/api/connections/Work", json!({ "identity": "me" }))
+            .await;
+        let (_, connections) = server.get("/api/connections").await;
+
+        assert_eq!(renamed, (StatusCode::NO_CONTENT, Value::Null));
+        assert_eq!(missing, StatusCode::NOT_FOUND);
+        assert_eq!(identity, StatusCode::BAD_REQUEST);
+        assert_eq!(connections[0]["name"], "Work");
+    }
+
+    #[tokio::test]
+    async fn deletes_connection() {
+        let server = server().await;
+        server
+            .post("/api/connections", linear("linear.app/nirvana"))
+            .await;
+
+        let (invalid, _) = server
+            .delete("/api/connections/Linear?with_tickets=nope")
+            .await;
+        let deleted = server
+            .delete("/api/connections/Linear?with_tickets=true")
+            .await;
+        let (missing, _) = server.delete("/api/connections/Linear").await;
+
+        assert_eq!(invalid, StatusCode::BAD_REQUEST);
+        assert_eq!(deleted, (StatusCode::NO_CONTENT, Value::Null));
+        assert_eq!(missing, StatusCode::NOT_FOUND);
+        assert_eq!(
+            server.get("/api/connections").await,
+            (StatusCode::OK, json!([]))
+        );
+    }
+
+    #[tokio::test]
+    async fn tests_saved_connection() {
+        let server = server().await;
+        let mock = MockServer::start().await;
+        server.post("/api/connections", jira(&mock.uri())).await;
+
+        mock_ping(&mock, Kind::JiraCloud, true).await;
+        let passed = server.post("/api/connections/Jira/test", json!({})).await;
+        mock.reset().await;
+        mock_ping(&mock, Kind::JiraCloud, false).await;
+        let rejected = server.post("/api/connections/Jira/test", json!({})).await;
+
+        assert_eq!(passed, (StatusCode::NO_CONTENT, Value::Null));
+        assert_eq!(
+            rejected,
+            (
+                StatusCode::BAD_GATEWAY,
+                json!({ "error": "the token was rejected (401 Unauthorized)" })
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn tests_new_connection_without_saving_it() {
+        let server = server().await;
+        let mock = MockServer::start().await;
+        mock_ping(&mock, Kind::Linear, true).await;
+
+        let passed = server
+            .post("/api/connection-tests", linear(&mock.uri()))
+            .await;
+
+        assert_eq!(passed, (StatusCode::NO_CONTENT, Value::Null));
+        assert_eq!(
+            server.get("/api/connections").await,
+            (StatusCode::OK, json!([]))
+        );
+    }
+
+    #[tokio::test]
+    async fn new_connection_test_checks_identity_before_pinging() {
+        let server = server().await;
+        let mock = MockServer::start().await;
+        Mock::given(any())
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
+            .mount(&mock)
+            .await;
+
+        let body = with(jira(&mock.uri()), "identity", Value::Null);
+        let (status, error) = server.post("/api/connection-tests", body).await;
+
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            error,
+            json!({ "error": "jira-cloud connection requires an identity" })
+        );
+    }
+}

@@ -301,7 +301,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       export `IntegrationError` and `SecretError`.
 - [x] API base (error status mapping, JSON and query extractors, info as in
       `nirvana info`) and profile endpoints.
-- [ ] Connection and connection settings endpoints, including testing an
+- [x] Connection and connection settings endpoints, including testing an
       unsaved connection.
 - [ ] Credential endpoints.
 - [ ] Tracking endpoints: status, start, stop, resume, switch.

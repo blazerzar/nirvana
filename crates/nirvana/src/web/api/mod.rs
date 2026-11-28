@@ -5,6 +5,7 @@ mod info;
 mod json;
 mod path;
 mod profiles;
+mod publish;
 mod query;
 mod slots;
 mod tickets;
@@ -29,6 +30,7 @@ pub(super) fn router() -> Router<Arc<Nirvana>> {
         .merge(tracking::router())
         .merge(slots::router())
         .merge(tickets::router())
+        .merge(publish::router())
         .fallback(not_found)
 }
 

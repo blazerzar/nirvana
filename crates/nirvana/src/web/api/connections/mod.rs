@@ -151,7 +151,8 @@ async fn test_new(
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+mod tests {
+    use nirvana_core::TestConnection::Linear;
     use nirvana_core::mock::mock_ping;
     use serde_json::{Value, json};
     use wiremock::matchers::any;
@@ -160,17 +161,7 @@ pub(super) mod tests {
     use super::*;
     use crate::web::testing::TestServer;
 
-    /// Returns a server with the active profile `work`.
-    pub(in crate::web::api) async fn server() -> TestServer {
-        let server = TestServer::new().await;
-        let (status, _) = server
-            .post("/api/profiles", json!({ "name": "work", "switch": true }))
-            .await;
-        assert_eq!(status, StatusCode::CREATED);
-        server
-    }
-
-    pub(in crate::web::api) fn jira(host: &str) -> Value {
+    fn jira(host: &str) -> Value {
         json!({
             "name": "Jira",
             "kind": "jira-cloud",
@@ -180,7 +171,7 @@ pub(super) mod tests {
         })
     }
 
-    pub(in crate::web::api) fn linear(host: &str) -> Value {
+    fn linear(host: &str) -> Value {
         json!({
             "name": "Linear",
             "kind": "linear",
@@ -196,7 +187,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn lists_no_connections_in_an_empty_profile() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
 
         assert_eq!(
             server.get("/api/connections").await,
@@ -206,7 +197,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn adding_without_an_active_profile_is_a_conflict() {
-        let server = TestServer::new().await;
+        let server = TestServer::empty().await;
 
         let added = server
             .post("/api/connections", jira("x.atlassian.net"))
@@ -223,7 +214,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn adds_connection_to_the_keyring_by_default() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
 
         let added = server
             .post("/api/connections", jira(" https://x.atlassian.net/ "))
@@ -244,7 +235,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn adds_connection_to_the_given_store() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
         let body = with(linear("linear.app/nirvana"), "storage", json!("plaintext"));
 
         let (status, added) = server.post("/api/connections", body).await;
@@ -255,7 +246,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn rejects_invalid_connections() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
         server
             .post("/api/connections", jira("x.atlassian.net"))
             .await;
@@ -284,7 +275,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn responses_never_contain_the_token() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
 
         let (_, added) = server
             .post("/api/connections", jira("x.atlassian.net"))
@@ -298,16 +289,13 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn edits_connection() {
-        let server = server().await;
-        server
-            .post("/api/connections", linear("linear.app/nirvana"))
-            .await;
+        let server = TestServer::new(&[Linear]).await;
 
         let renamed = server
-            .patch("/api/connections/Linear", json!({ "name": "Work" }))
+            .patch("/api/connections/Test%20Linear", json!({ "name": "Work" }))
             .await;
         let (missing, _) = server
-            .patch("/api/connections/Linear", json!({ "name": "Other" }))
+            .patch("/api/connections/Test%20Linear", json!({ "name": "Other" }))
             .await;
         let (identity, _) = server
             .patch("/api/connections/Work", json!({ "identity": "me" }))
@@ -322,18 +310,15 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn deletes_connection() {
-        let server = server().await;
-        server
-            .post("/api/connections", linear("linear.app/nirvana"))
-            .await;
+        let server = TestServer::new(&[Linear]).await;
 
         let (invalid, _) = server
-            .delete("/api/connections/Linear?with_tickets=nope")
+            .delete("/api/connections/Test%20Linear?with_tickets=nope")
             .await;
         let deleted = server
-            .delete("/api/connections/Linear?with_tickets=true")
+            .delete("/api/connections/Test%20Linear?with_tickets=true")
             .await;
-        let (missing, _) = server.delete("/api/connections/Linear").await;
+        let (missing, _) = server.delete("/api/connections/Test%20Linear").await;
 
         assert_eq!(invalid, StatusCode::BAD_REQUEST);
         assert_eq!(deleted, (StatusCode::NO_CONTENT, Value::Null));
@@ -346,7 +331,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn tests_saved_connection() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
         let mock = MockServer::start().await;
         server.post("/api/connections", jira(&mock.uri())).await;
 
@@ -368,7 +353,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn tests_new_connection_without_saving_it() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
         let mock = MockServer::start().await;
         mock_ping(&mock, Kind::Linear, true).await;
 
@@ -385,7 +370,7 @@ pub(super) mod tests {
 
     #[tokio::test]
     async fn new_connection_test_checks_identity_before_pinging() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
         let mock = MockServer::start().await;
         Mock::given(any())
             .respond_with(ResponseTemplate::new(200))

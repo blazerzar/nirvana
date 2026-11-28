@@ -92,44 +92,29 @@ async fn move_to(
 
 #[cfg(test)]
 mod tests {
+    use nirvana_core::ConnectionData;
+    use nirvana_core::TestConnection::{self, EnvLinear, KeyringJira, KeyringLinear, Linear};
     use serde_json::{Value, json};
     use wiremock::matchers::{body_string_contains, header, method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     use super::*;
-    use crate::web::api::connections::tests::{jira, linear, server};
-
-    fn env_linear() -> Value {
-        json!({
-            "name": "Linear env",
-            "kind": "linear",
-            "host": "linear.app/nirvana",
-            "storage": "env",
-            "token": "NIRVANA_TOKEN",
-        })
-    }
+    use crate::web::testing::TestServer;
 
     #[tokio::test]
     async fn lists_where_tokens_are_stored() {
-        let server = server().await;
-        server
-            .post("/api/connections", jira("x.atlassian.net"))
-            .await;
-        let mut plaintext = linear("linear.app/nirvana");
-        plaintext["storage"] = json!("plaintext");
-        server.post("/api/connections", plaintext).await;
-        server.post("/api/connections", env_linear()).await;
+        let server = TestServer::new(&[KeyringJira, Linear, EnvLinear]).await;
 
         let (status, credentials) = server.get("/api/credentials").await;
 
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(credentials[0]["connection"], "Jira");
+        assert_eq!(credentials[0]["connection"], "Keyring Jira");
         assert_eq!(credentials[0]["storage"], "keyring");
         assert!(credentials[0]["account"].is_string(), "{credentials}");
         assert_eq!(
             credentials[1],
             json!({
-                "connection": "Linear",
+                "connection": "Test Linear",
                 "storage": "plaintext",
                 "account": null,
                 "variable": null,
@@ -138,31 +123,37 @@ mod tests {
         assert_eq!(
             credentials[2],
             json!({
-                "connection": "Linear env",
+                "connection": "Env Linear",
                 "storage": "env",
                 "account": null,
-                "variable": "NIRVANA_TOKEN",
+                "variable": EnvLinear.token(),
             })
         );
-        assert!(
-            !credentials.to_string().contains("secret-token"),
-            "{credentials}"
-        );
+        for token in [KeyringJira.token(), Linear.token()] {
+            assert!(!credentials.to_string().contains(token), "{credentials}");
+        }
     }
 
     #[tokio::test]
     async fn updated_token_is_used_by_the_next_request() {
-        for storage in ["keyring", "plaintext"] {
-            assert_updated_token_is_used(storage).await;
+        for (connection, name) in [
+            (KeyringLinear, "Keyring%20Linear"),
+            (Linear, "Test%20Linear"),
+        ] {
+            assert_updated_token_is_used(connection, name).await;
         }
     }
 
-    async fn assert_updated_token_is_used(storage: &str) {
-        let server = server().await;
+    async fn assert_updated_token_is_used(connection: TestConnection, name: &str) {
+        let server = TestServer::new(&[]).await;
         let mock = MockServer::start().await;
-        let mut connection = linear(&mock.uri());
-        connection["storage"] = json!(storage);
-        server.post("/api/connections", connection).await;
+        server
+            .add_connection(ConnectionData {
+                host: mock.uri(),
+                ..server.connection_data(connection)
+            })
+            .await
+            .unwrap();
         Mock::given(method("POST"))
             .and(path("/graphql"))
             .and(header("authorization", "new-token"))
@@ -176,21 +167,25 @@ mod tests {
             .await;
 
         let updated = server
-            .put("/api/credentials/Linear", json!({ "token": "new-token" }))
+            .put(
+                &format!("/api/credentials/{name}"),
+                json!({ "token": "new-token" }),
+            )
             .await;
-        let tested = server.post("/api/connections/Linear/test", json!({})).await;
+        let tested = server
+            .post(&format!("/api/connections/{name}/test"), json!({}))
+            .await;
 
-        assert_eq!(updated, (StatusCode::NO_CONTENT, Value::Null), "{storage}");
-        assert_eq!(tested, (StatusCode::NO_CONTENT, Value::Null), "{storage}");
+        assert_eq!(updated, (StatusCode::NO_CONTENT, Value::Null), "{name}");
+        assert_eq!(tested, (StatusCode::NO_CONTENT, Value::Null), "{name}");
     }
 
     #[tokio::test]
     async fn updating_an_env_credential_is_a_bad_request() {
-        let server = server().await;
-        server.post("/api/connections", env_linear()).await;
+        let server = TestServer::new(&[EnvLinear]).await;
 
         let (status, _) = server
-            .put("/api/credentials/Linear%20env", json!({ "token": "token" }))
+            .put("/api/credentials/Env%20Linear", json!({ "token": "token" }))
             .await;
 
         assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -198,7 +193,7 @@ mod tests {
 
     #[tokio::test]
     async fn updating_a_missing_credential_is_not_found() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
 
         let (status, _) = server
             .put("/api/credentials/nope", json!({ "token": "token" }))
@@ -209,22 +204,31 @@ mod tests {
 
     #[tokio::test]
     async fn moves_token_between_stores() {
-        let server = server().await;
-        let mut plaintext = linear("linear.app/nirvana");
-        plaintext["storage"] = json!("plaintext");
-        server.post("/api/connections", plaintext).await;
+        let server = TestServer::new(&[Linear]).await;
 
         let moved = server
-            .post("/api/credentials/Linear/move", json!({ "to": "keyring" }))
+            .post(
+                "/api/credentials/Test%20Linear/move",
+                json!({ "to": "keyring" }),
+            )
             .await;
         let (again, _) = server
-            .post("/api/credentials/Linear/move", json!({ "to": "keyring" }))
+            .post(
+                "/api/credentials/Test%20Linear/move",
+                json!({ "to": "keyring" }),
+            )
             .await;
         let (env, _) = server
-            .post("/api/credentials/Linear/move", json!({ "to": "env" }))
+            .post(
+                "/api/credentials/Test%20Linear/move",
+                json!({ "to": "env" }),
+            )
             .await;
         let (unknown, _) = server
-            .post("/api/credentials/Linear/move", json!({ "to": "nope" }))
+            .post(
+                "/api/credentials/Test%20Linear/move",
+                json!({ "to": "nope" }),
+            )
             .await;
         let (missing, _) = server
             .post("/api/credentials/nope/move", json!({ "to": "keyring" }))

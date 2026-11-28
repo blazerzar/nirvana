@@ -70,7 +70,7 @@ mod tests {
 
     #[tokio::test]
     async fn returns_info() {
-        let (status, info) = TestServer::new().await.get("/api/info").await;
+        let (status, info) = TestServer::new(&[]).await.get("/api/info").await;
 
         assert_eq!(status, StatusCode::OK);
         assert!(

@@ -62,23 +62,24 @@ async fn edit(
 
 #[cfg(test)]
 mod tests {
+    use nirvana_core::TestConnection::{Jira, Linear};
     use serde_json::json;
 
     use super::*;
-    use crate::web::api::connections::tests::{jira, linear, server};
+    use crate::web::testing::TestServer;
 
     #[tokio::test]
     async fn shows_and_edits_jira_settings() {
-        let server = server().await;
-        server
-            .post("/api/connections", jira("x.atlassian.net"))
-            .await;
+        let server = TestServer::new(&[Jira]).await;
 
-        let defaults = server.get("/api/connections/Jira/settings").await;
+        let defaults = server.get("/api/connections/Test%20Jira/settings").await;
         let edited = server
-            .patch("/api/connections/Jira/settings", json!({ "squash": true }))
+            .patch(
+                "/api/connections/Test%20Jira/settings",
+                json!({ "squash": true }),
+            )
             .await;
-        let after = server.get("/api/connections/Jira/settings").await;
+        let after = server.get("/api/connections/Test%20Jira/settings").await;
 
         assert_eq!(
             defaults,
@@ -93,19 +94,16 @@ mod tests {
 
     #[tokio::test]
     async fn shows_and_edits_linear_settings() {
-        let server = server().await;
-        server
-            .post("/api/connections", linear("linear.app/nirvana"))
-            .await;
+        let server = TestServer::new(&[Linear]).await;
 
-        let defaults = server.get("/api/connections/Linear/settings").await;
+        let defaults = server.get("/api/connections/Test%20Linear/settings").await;
         server
             .patch(
-                "/api/connections/Linear/settings",
+                "/api/connections/Test%20Linear/settings",
                 json!({ "publish": true }),
             )
             .await;
-        let after = server.get("/api/connections/Linear/settings").await;
+        let after = server.get("/api/connections/Test%20Linear/settings").await;
 
         assert_eq!(
             defaults,
@@ -119,7 +117,7 @@ mod tests {
 
     #[tokio::test]
     async fn settings_of_a_missing_connection_are_not_found() {
-        let server = server().await;
+        let server = TestServer::new(&[]).await;
 
         let (shown, _) = server.get("/api/connections/nope/settings").await;
         let (edited, _) = server

@@ -1,29 +1,51 @@
-use std::sync::Arc;
+use std::ops::{Deref, DerefMut};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
 use axum::http::{Method, Request, StatusCode};
-use nirvana_core::Nirvana;
+use nirvana_core::{TestConnection, TestService};
 use serde_json::Value;
-use tempfile::TempDir;
 use tower::ServiceExt;
 
 const PORT: u16 = 5167;
 
-/// A router over a fresh data dir, which keeps its state across requests.
+/// A router over a [`TestService`], which keeps its state across requests.
+/// Setup goes through the service, requests through the router.
 pub(super) struct TestServer {
     router: Router,
-    _dir: TempDir,
+    service: TestService,
+}
+
+impl Deref for TestServer {
+    type Target = TestService;
+
+    fn deref(&self) -> &Self::Target {
+        &self.service
+    }
+}
+
+impl DerefMut for TestServer {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.service
+    }
 }
 
 impl TestServer {
-    pub(super) async fn new() -> Self {
-        let dir = tempfile::tempdir().unwrap();
-        let nirvana = Nirvana::open_in(dir.path()).await.unwrap();
+    /// Returns a server with the active profile "test" and `connections`.
+    pub(super) async fn new(connections: &[TestConnection]) -> Self {
+        Self::serve(TestService::new(connections).await)
+    }
+
+    /// Returns a server without profiles.
+    pub(super) async fn empty() -> Self {
+        Self::serve(TestService::empty().await)
+    }
+
+    fn serve(service: TestService) -> Self {
         Self {
-            router: super::router(Arc::new(nirvana), PORT),
-            _dir: dir,
+            router: super::router(service.nirvana(), PORT),
+            service,
         }
     }
 

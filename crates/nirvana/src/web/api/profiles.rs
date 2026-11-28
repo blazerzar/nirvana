@@ -111,19 +111,16 @@ mod tests {
     use crate::web::testing::TestServer;
 
     async fn server_with(profiles: &[&str]) -> TestServer {
-        let server = TestServer::new().await;
+        let mut server = TestServer::empty().await;
         for name in profiles {
-            let (status, _) = server
-                .post("/api/profiles", json!({ "name": name, "switch": true }))
-                .await;
-            assert_eq!(status, StatusCode::CREATED);
+            server.use_profile(name).await;
         }
         server
     }
 
     #[tokio::test]
     async fn lists_no_profiles_on_a_fresh_database() {
-        let server = TestServer::new().await;
+        let server = TestServer::empty().await;
 
         assert_eq!(
             server.get("/api/profiles").await,
@@ -133,7 +130,7 @@ mod tests {
 
     #[tokio::test]
     async fn creates_profile_and_switches_to_it() {
-        let server = TestServer::new().await;
+        let server = TestServer::empty().await;
 
         let created = server
             .post("/api/profiles", json!({ "name": "work", "switch": true }))
@@ -196,7 +193,7 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_unreadable_bodies_with_an_error() {
-        let server = TestServer::new().await;
+        let server = TestServer::empty().await;
 
         let (malformed, malformed_body) = server
             .send(Method::POST, "/api/profiles", Some("{".to_string()))

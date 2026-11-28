@@ -11,7 +11,17 @@ pub(crate) fn version(info: &AppInfo) -> String {
 }
 
 pub(crate) fn rows(info: &AppInfo) -> Vec<(&'static str, String)> {
-    build_rows(info, COMMIT_HASH.zip(COMMIT_DATE))
+    build_rows(info, commit())
+}
+
+pub(crate) fn commit() -> Option<(&'static str, &'static str)> {
+    COMMIT_HASH.zip(COMMIT_DATE)
+}
+
+pub(crate) fn binary() -> String {
+    env::current_exe()
+        .map(|p| p.display().to_string())
+        .unwrap_or_else(|_| "<unknown>".into())
 }
 
 fn format_version(info: &AppInfo, commit: Option<(&str, &str)>) -> String {
@@ -24,13 +34,10 @@ fn format_version(info: &AppInfo, commit: Option<(&str, &str)>) -> String {
 }
 
 fn build_rows(info: &AppInfo, commit: Option<(&str, &str)>) -> Vec<(&'static str, String)> {
-    let binary = env::current_exe()
-        .map(|p| p.display().to_string())
-        .unwrap_or_else(|_| "<unknown>".into());
     let mut rows = vec![
         ("Version", version(info)),
         ("OS", format!("{} ({})", env::consts::OS, env::consts::ARCH)),
-        ("Binary", binary),
+        ("Binary", binary()),
     ];
     if let Some((hash, date)) = commit {
         rows.push(("Commit hash", hash.to_string()));

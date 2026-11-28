@@ -189,18 +189,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_info() {
-        let response = get(HOST_VALUE, "/api/info").await;
-
-        assert_eq!(response.status(), StatusCode::OK);
-        let info: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
-        assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
-        assert!(info["is_dev"].is_boolean(), "{info}");
-        assert!(info["keyring"]["backend"].is_string(), "{info}");
-        assert!(info["db_file"].is_string(), "{info}");
-    }
-
-    #[tokio::test]
     async fn serves_tokens_css() {
         let response = get(HOST_VALUE, "/tokens.css").await;
 

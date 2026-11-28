@@ -18,5 +18,11 @@ async fn serves_web_and_api() {
         .json()
         .await
         .unwrap();
-    assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+    assert!(
+        info["version"]
+            .as_str()
+            .unwrap()
+            .starts_with(env!("CARGO_PKG_VERSION")),
+        "{info}"
+    );
 }

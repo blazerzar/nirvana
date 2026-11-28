@@ -1,5 +1,7 @@
 use std::str::FromStr;
 
+pub use nirvana_entity::ticket::Model as Ticket;
+
 use crate::errors::DomainError;
 
 #[derive(Clone, Debug, Default)]

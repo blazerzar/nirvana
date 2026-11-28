@@ -21,7 +21,7 @@ pub use slot::{
     PublishFailure, PublishResult, PublishState, PublishTarget, Slot, SlotTarget, StartResult,
     TargetState, UnpublishedSummary,
 };
-pub use ticket::{TicketConnection, TicketSort, TicketTarget};
+pub use ticket::{Ticket, TicketConnection, TicketSort, TicketTarget};
 
 /// Sent by [`Nirvana::changes`](crate::Nirvana::changes) after a write
 /// through core changed the config or the database.

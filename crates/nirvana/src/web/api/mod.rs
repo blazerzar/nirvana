@@ -7,6 +7,7 @@ mod path;
 mod profiles;
 mod query;
 mod slots;
+mod tickets;
 mod tracking;
 
 use std::sync::Arc;
@@ -27,6 +28,7 @@ pub(super) fn router() -> Router<Arc<Nirvana>> {
         .merge(credentials::router())
         .merge(tracking::router())
         .merge(slots::router())
+        .merge(tickets::router())
         .fallback(not_found)
 }
 

@@ -284,7 +284,7 @@ async fn new_connection_test_pings_without_saving() {
 #[tokio::test]
 async fn new_connection_test_reports_rejected_token() {
     let Setup { service, _dir } = setup().await;
-    for kind in [Kind::JiraCloud, Kind::Linear] {
+    for kind in [Kind::JiraCloud, Kind::JiraDc, Kind::Linear] {
         let mock = MockServer::start().await;
         mock_ping(&mock, kind, false).await;
 

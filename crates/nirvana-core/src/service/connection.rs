@@ -59,7 +59,7 @@ impl Nirvana {
             name: Set(name.clone()),
             kind: Set(kind.as_str().to_string()),
             host: Set(normalize_host(&host)),
-            identity: Set(identity),
+            identity: Set(identity.map(|identity| identity.trim().to_owned())),
             profile_id: Set(profile.id),
             ..Default::default()
         };
@@ -130,7 +130,7 @@ impl Nirvana {
             connection.host = Set(normalize_host(host));
         }
         if let Some(identity) = edit.identity {
-            connection.identity = Set(Some(identity));
+            connection.identity = Set(Some(identity.trim().to_owned()));
         }
         connection
             .update(&self.db)
@@ -354,6 +354,7 @@ impl Nirvana {
         identity: Option<String>,
         token: SecretString,
     ) -> Result<(), NirvanaError> {
+        let identity = identity.map(|identity| identity.trim().to_owned());
         kind.validate_identity(identity.as_deref())?;
         let host = normalize_host(host);
 

@@ -6,6 +6,7 @@ mod listen;
 mod logs;
 mod profile;
 mod publish;
+mod slot;
 #[cfg(feature = "test-support")]
 pub(crate) mod test_service;
 #[cfg(feature = "test-support")]

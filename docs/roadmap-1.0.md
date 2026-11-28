@@ -297,7 +297,19 @@ thorough review to make sure we are not bringing any problems into the next stag
 
 ## API
 
-- [ ] Need to start building the API that will be used to control Nirvana from web.
+- [ ] Core: test a connection before saving it (`test_new_connection`),
+      export `IntegrationError` and `SecretError`.
+- [ ] API base (error status mapping, JSON and query extractors, info as in
+      `nirvana info`) and profile endpoints.
+- [ ] Connection and connection settings endpoints, including testing an
+      unsaved connection.
+- [ ] Credential endpoints.
+- [ ] Tracking endpoints: status, start, stop, resume, switch.
+- [ ] Slot endpoints: list, add, show, edit, delete.
+- [ ] Ticket endpoints: list, load, sync, delete.
+- [ ] Publish endpoint.
+- [ ] Config endpoints.
+- [ ] Logs endpoints, with core reading logs from the instance paths.
 - [x] Analyze design if we should put it in nirvana or core: nirvana
       (implementation guide §3 #10).
 - [x] Axum server bound to 127.0.0.1, Host and Origin checks, never return tokens.
@@ -305,8 +317,8 @@ thorough review to make sure we are not bringing any problems into the next stag
 
 ## GUI
 
-- [ ] Create a GUI application using Iced.
-- [ ] Check if we should rework the API interface of the core.
+- [x] Create a GUI application using Iced.
+- [x] Check if we should rework the API interface of the core.
 - [x] Core methods that change the config or profile take `&self`
       (implementation guide §3 #32).
 - [x] `list` and `publish` select slots started in the range, and `list`
@@ -326,7 +338,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [ ] Single instance through the change notification socket.
 - [x] We need to support CLI and GUI in the same binary.
 - [ ] We need to make sure such binary works on macOS (.dmg), Windows and Linux.
-- [ ] Start building screens: main (tracking, not tracking), start / switch
+- [x] Start building screens: main (tracking, not tracking), start / switch
       form, publish modal, settings, first launch.
 - [x] Overview screen: today, week and month cards and this week by day
       (implementation guide §6.2).
@@ -349,10 +361,9 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [ ] GUI will have its own settings that are related to the GUI application.
 - [ ] Update the ticket title when interacting with it (async), enabled by
       a setting.
-- [ ] Migrate `[gui]` and `[idle]` to desktop settings: remove unused keys
+- [x] Migrate `[gui]` and `[idle]` to desktop settings: remove unused keys
       (font_scale, show_tray_icon), map old themes to light / dark / system
       (new schema_version, backup, migration tests).
-- [ ] Log to stdout when running the GUI with cargo run.
 
 ## Webserver
 

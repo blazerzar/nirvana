@@ -61,14 +61,17 @@ impl Nirvana {
     ///
     /// # Errors
     ///
-    /// Returns an error if no profile is active, the config is unavailable,
-    /// the connection does not exist or has no credential, its secret store is
-    /// unsupported, the keyring is unavailable or a database query fails.
+    /// Returns an error if the token is empty, no profile is active, the
+    /// config is unavailable, the connection does not exist or has no
+    /// credential, its secret store is unsupported, the keyring is unavailable or a database query fails.
     pub async fn update_credential(
         &self,
         name: &str,
         token: SecretString,
     ) -> Result<(), NirvanaError> {
+        if token.expose_secret().trim().is_empty() {
+            return Err(DomainError::EmptyToken.into());
+        }
         let profile = self.find_active_profile().await?;
         let (_, credential) = self.find_credential(profile.id, name).await?;
 
@@ -344,6 +347,29 @@ mod tests {
             service.keyring_passwords(),
             ["new-keyring-jira-token", "new-keyring-linear-token"]
         );
+    }
+
+    #[tokio::test]
+    async fn update_credential_rejects_empty_token() {
+        let connections = [Jira, KeyringJira];
+        let service = TestService::new(&connections).await;
+
+        for connection in connections {
+            let row = credential_row(&service, connection).await;
+
+            let err = service
+                .update_credential(connection.name(), " ".into())
+                .await
+                .unwrap_err();
+
+            assert!(
+                matches!(err, NirvanaError::Domain(DomainError::EmptyToken)),
+                "{}",
+                connection.name()
+            );
+            assert_eq!(credential_row(&service, connection).await, row);
+            assert_eq!(token(&service, connection).await, connection.token());
+        }
     }
 
     #[tokio::test]

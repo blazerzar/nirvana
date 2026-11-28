@@ -33,10 +33,11 @@ impl Nirvana {
     ///
     /// # Errors
     ///
-    /// Returns an error if the name is empty, a Jira Cloud connection has no
-    /// identity, a Jira DC or Linear connection has one, no profile is
-    /// active, the config is unavailable, the profile already has a connection
-    /// with that name, the token cannot be stored or the database insert fails.
+    /// Returns an error if the name, host or token is empty, a Jira Cloud
+    /// connection has no identity, a Jira DC or Linear connection has one, no
+    /// profile is active, the config is unavailable, the profile already has a
+    /// connection with that name, the token cannot be stored or the database
+    /// insert fails.
     pub async fn add_connection(
         &self,
         connection: ConnectionData,
@@ -50,6 +51,7 @@ impl Nirvana {
             secret_store,
             token,
         } = connection;
+        let host = normalize_host(&host)?;
         let profile = self.find_active_profile().await?;
 
         debug!(%name, %kind, %secret_store, "adding connection");
@@ -58,7 +60,7 @@ impl Nirvana {
         let model = connection::ActiveModel {
             name: Set(name.clone()),
             kind: Set(kind.as_str().to_string()),
-            host: Set(normalize_host(&host)),
+            host: Set(host),
             identity: Set(identity.map(|identity| identity.trim().to_owned())),
             profile_id: Set(profile.id),
             ..Default::default()
@@ -92,7 +94,7 @@ impl Nirvana {
     ///
     /// # Errors
     ///
-    /// Returns an error if the new name is empty, the identity is empty for
+    /// Returns an error if the new name or host is empty, the identity is empty for
     /// Jira Cloud or given for Jira DC or Linear, no profile is active, the
     /// config is unavailable, the connection does not exist, the profile
     /// already has a connection with the new name or a database query fails.
@@ -108,6 +110,7 @@ impl Nirvana {
         {
             return Err(DomainError::EmptyConnectionName.into());
         }
+        let host = edit.host.as_deref().map(normalize_host).transpose()?;
 
         let profile = self.find_active_profile().await?;
         let Some(connection) =
@@ -126,8 +129,8 @@ impl Nirvana {
         if let Some(new_name) = &edit.name {
             connection.name = Set(new_name.clone());
         }
-        if let Some(host) = &edit.host {
-            connection.host = Set(normalize_host(host));
+        if let Some(host) = host {
+            connection.host = Set(host);
         }
         if let Some(identity) = edit.identity {
             connection.identity = Set(Some(identity.trim().to_owned()));
@@ -345,8 +348,8 @@ impl Nirvana {
     /// # Errors
     ///
     /// Returns an error if a Jira Cloud connection has no identity, a Jira DC
-    /// or Linear connection has one, the host is invalid, the HTTP client is
-    /// unavailable, or the backend cannot be reached or rejects the token.
+    /// or Linear connection has one, the host is empty or invalid, the HTTP client
+    /// is unavailable, or the backend cannot be reached or rejects the token.
     pub async fn test_new_connection(
         &self,
         kind: Kind,
@@ -356,7 +359,7 @@ impl Nirvana {
     ) -> Result<(), NirvanaError> {
         let identity = identity.map(|identity| identity.trim().to_owned());
         kind.validate_identity(identity.as_deref())?;
-        let host = normalize_host(host);
+        let host = normalize_host(host)?;
 
         debug!(%kind, %host, "testing new connection");
         Integration::new(kind, &host, identity, self.http()?, token)?
@@ -442,16 +445,20 @@ async fn insert_connection(
 
 /// Trims `url` and strips `https://` and a trailing slash, ignoring the case
 /// of the scheme. `http://` is kept in lowercase, so the host is reached over
-/// HTTP.
-fn normalize_host(url: &str) -> String {
+/// HTTP. Fails if nothing is left of the host.
+fn normalize_host(url: &str) -> Result<String, DomainError> {
     let s = url.trim();
-    let s = s.strip_suffix('/').unwrap_or(s);
-    if let Some(host) = strip_scheme(s, "https://") {
-        host.to_string()
+    let (scheme, host) = if let Some(host) = strip_scheme(s, "https://") {
+        ("", host)
     } else if let Some(host) = strip_scheme(s, "http://") {
-        format!("http://{host}")
+        ("http://", host)
     } else {
-        s.to_string()
+        ("", s)
+    };
+    let host = host.strip_suffix('/').unwrap_or(host);
+    match host.is_empty() {
+        true => Err(DomainError::EmptyHost),
+        false => Ok(format!("{scheme}{host}")),
     }
 }
 
@@ -614,6 +621,44 @@ mod tests {
         assert!(matches!(
             result,
             Err(NirvanaError::Domain(DomainError::EmptyConnectionName))
+        ));
+        assert!(service.keyring_passwords().is_empty());
+        assert_eq!(service.active_profile().await.unwrap().connections.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn add_connection_rejects_empty_host() {
+        let service = TestService::new(&[Jira]).await;
+
+        let result = service
+            .add_connection(ConnectionData {
+                host: "https://".to_string(),
+                ..keyring_data("Keyring Jira")
+            })
+            .await;
+
+        assert!(matches!(
+            result,
+            Err(NirvanaError::Domain(DomainError::EmptyHost))
+        ));
+        assert!(service.keyring_passwords().is_empty());
+        assert_eq!(service.active_profile().await.unwrap().connections.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn add_connection_rejects_empty_token() {
+        let service = TestService::new(&[Jira]).await;
+
+        let result = service
+            .add_connection(ConnectionData {
+                token: " ".into(),
+                ..keyring_data("Keyring Jira")
+            })
+            .await;
+
+        assert!(matches!(
+            result,
+            Err(NirvanaError::Domain(DomainError::EmptyToken))
         ));
         assert!(service.keyring_passwords().is_empty());
         assert_eq!(service.active_profile().await.unwrap().connections.len(), 1);
@@ -966,6 +1011,26 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn edit_connection_rejects_empty_host() {
+        let service = TestService::new(&[Jira]).await;
+        let host = service.connection(Jira).await.model.host;
+
+        let err = service
+            .edit_connection(
+                "Test Jira",
+                ConnectionEdit {
+                    host: Some(" ".to_string()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, NirvanaError::Domain(DomainError::EmptyHost)));
+        assert_eq!(service.connection(Jira).await.model.host, host);
+    }
+
+    #[tokio::test]
     async fn edit_connection_settings_changes_jira_settings() {
         let service = TestService::new(&[Jira]).await;
 
@@ -1295,10 +1360,20 @@ mod tests {
             " https://example.com/ ",
             "HTTPS://example.com",
         ] {
-            assert_eq!(normalize_host(host), "example.com");
+            assert_eq!(normalize_host(host).unwrap(), "example.com");
         }
         for host in [" http://example.com/ ", "HTTP://example.com"] {
-            assert_eq!(normalize_host(host), "http://example.com");
+            assert_eq!(normalize_host(host).unwrap(), "http://example.com");
+        }
+    }
+
+    #[test]
+    fn normalize_host_rejects_empty_host() {
+        for host in ["", " ", "/", "https://", "HTTP://", "http:///"] {
+            assert!(
+                matches!(normalize_host(host), Err(DomainError::EmptyHost)),
+                "{host}"
+            );
         }
     }
 }

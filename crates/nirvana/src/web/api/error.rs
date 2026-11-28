@@ -105,6 +105,8 @@ fn domain_status(error: &DomainError) -> StatusCode {
         | PublishDisabled(_) => StatusCode::CONFLICT,
         EmptyProfileName
         | EmptyConnectionName
+        | EmptyHost
+        | EmptyToken
         | MissingIdentity(_)
         | UnexpectedIdentity(_)
         | UnsupportedConnectionKind(_)

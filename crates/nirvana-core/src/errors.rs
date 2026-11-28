@@ -43,6 +43,10 @@ pub enum DomainError {
     ConnectionExists(String),
     #[error("connection name must not be empty")]
     EmptyConnectionName,
+    #[error("connection host must not be empty")]
+    EmptyHost,
+    #[error("connection token must not be empty")]
+    EmptyToken,
     #[error("{0} connection requires an identity")]
     MissingIdentity(Kind),
     #[error("{0} connection does not use an identity")]

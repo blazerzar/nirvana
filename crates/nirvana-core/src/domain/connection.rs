@@ -3,7 +3,7 @@ use std::str::FromStr;
 
 use nirvana_entity::credential::SecretStore;
 use nirvana_entity::{connection, jira_settings, linear_settings};
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 
 use crate::errors::DomainError;
 
@@ -203,6 +203,9 @@ impl ConnectionData {
     pub(crate) fn validate(&self) -> Result<(), DomainError> {
         if self.name.trim().is_empty() {
             return Err(DomainError::EmptyConnectionName);
+        }
+        if self.token.expose_secret().trim().is_empty() {
+            return Err(DomainError::EmptyToken);
         }
         self.kind.validate_identity(self.identity.as_deref())
     }

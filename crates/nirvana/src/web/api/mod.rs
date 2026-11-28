@@ -1,4 +1,5 @@
 mod connections;
+mod credentials;
 mod error;
 mod info;
 mod json;
@@ -19,6 +20,7 @@ pub(super) fn router() -> Router<Arc<Nirvana>> {
         .merge(info::router())
         .merge(profiles::router())
         .merge(connections::router())
+        .merge(credentials::router())
         .fallback(not_found)
 }
 

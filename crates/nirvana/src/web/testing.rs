@@ -35,6 +35,10 @@ impl TestServer {
         self.send(Method::POST, path, Some(body.to_string())).await
     }
 
+    pub(super) async fn put(&self, path: &str, body: Value) -> (StatusCode, Value) {
+        self.send(Method::PUT, path, Some(body.to_string())).await
+    }
+
     pub(super) async fn patch(&self, path: &str, body: Value) -> (StatusCode, Value) {
         self.send(Method::PATCH, path, Some(body.to_string())).await
     }

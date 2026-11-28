@@ -303,7 +303,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       `nirvana info`) and profile endpoints.
 - [x] Connection and connection settings endpoints, including testing an
       unsaved connection.
-- [ ] Credential endpoints.
+- [x] Credential endpoints.
 - [ ] Tracking endpoints: status, start, stop, resume, switch.
 - [ ] Slot endpoints: list, add, show, edit, delete.
 - [ ] Ticket endpoints: list, load, sync, delete.

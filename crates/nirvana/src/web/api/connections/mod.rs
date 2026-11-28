@@ -11,6 +11,7 @@ use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use settings::Settings;
 
+use crate::web::api::credentials::parse_store;
 use crate::web::api::{Error, Json, Query};
 
 pub(super) fn router() -> Router<Arc<Nirvana>> {
@@ -88,12 +89,7 @@ async fn add(
     Json(new): Json<NewConnection>,
 ) -> Result<(StatusCode, Json<Connection>), Error> {
     let secret_store = match new.storage {
-        Some(storage) => storage.parse::<SecretStore>().map_err(|_| {
-            Error::new(
-                StatusCode::BAD_REQUEST,
-                format!("unsupported secret store: {storage}"),
-            )
-        })?,
+        Some(storage) => parse_store(&storage)?,
         None if nirvana.keyring_status().await.is_ok() => SecretStore::Keyring,
         None => SecretStore::Plaintext,
     };

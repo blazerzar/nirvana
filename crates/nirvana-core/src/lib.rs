@@ -20,3 +20,5 @@ pub use integration::IntegrationError;
 pub use logging::file_layer;
 pub use secrets::{SecretError, selectable_stores};
 pub use service::Nirvana;
+#[cfg(feature = "test-support")]
+pub use service::test_service::{TestConnection, TestService};

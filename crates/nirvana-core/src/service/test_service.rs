@@ -1,13 +1,14 @@
-//! Test service for the unit tests of the service modules.
+//! Test service for the tests of core and its users.
 //!
 //! [`TestService`] is a [`Nirvana`] opened in a temporary directory with an
-//! in-memory keyring and the active profile "test". It seeds connections,
-//! tickets and slots, and mocks the Jira and Linear APIs.
+//! in-memory keyring, by default with the active profile "test". It seeds
+//! connections, tickets and slots, and mocks the Jira and Linear APIs.
 //!
 //! All connections share one mock server (see [`crate::mock`]), so two
 //! connections of the same kind get the same responses.
 
 use std::ops::{Deref, DerefMut};
+use std::sync::Arc;
 
 use nirvana_entity::credential::SecretStore;
 use nirvana_entity::{publish_entry, slot, ticket};
@@ -29,7 +30,7 @@ const UNREACHABLE_HOST: &str = "http://127.0.0.1:9";
 
 /// A connection of the test service.
 #[derive(Clone, Copy)]
-pub(super) enum TestConnection {
+pub enum TestConnection {
     Linear,
     Jira,
     JiraDc,
@@ -54,11 +55,11 @@ impl TestConnection {
         }
     }
 
-    pub(super) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         self.spec().0
     }
 
-    pub(super) fn token(self) -> &'static str {
+    pub fn token(self) -> &'static str {
         self.spec().1
     }
 
@@ -71,8 +72,8 @@ impl TestConnection {
 /// profile and the current connection, and mocked responses use the API of
 /// the current connection's kind. Connections point to an unreachable host
 /// until the mock server is started.
-pub(super) struct TestService {
-    service: Nirvana,
+pub struct TestService {
+    service: Arc<Nirvana>,
     current_connection: Option<TestConnection>,
     mock: Option<MockServer>,
     _dir: TempDir,
@@ -86,26 +87,32 @@ impl Deref for TestService {
     }
 }
 
+/// Panics if the [`Nirvana`] is shared through [`TestService::nirvana`].
 impl DerefMut for TestService {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.service
+        Arc::get_mut(&mut self.service).expect("the Nirvana is shared")
     }
 }
 
 impl TestService {
-    /// Returns a service with the active profile "test" and `connections`,
-    /// without a current connection.
-    pub(super) async fn new(connections: &[TestConnection]) -> Self {
+    /// Returns a service without profiles.
+    pub async fn empty() -> Self {
         let dir = tempfile::tempdir().unwrap();
         let service = Nirvana::open(AppPaths::in_dir(dir.path()), mock_store())
             .await
             .unwrap();
-        let mut service = Self {
-            service,
+        Self {
+            service: Arc::new(service),
             current_connection: None,
             mock: None,
             _dir: dir,
-        };
+        }
+    }
+
+    /// Returns a service with the active profile "test" and `connections`,
+    /// without a current connection.
+    pub async fn new(connections: &[TestConnection]) -> Self {
+        let mut service = Self::empty().await;
         service.use_profile("test").await;
         for connection in connections {
             service.seed(*connection).await;
@@ -115,7 +122,7 @@ impl TestService {
 
     /// Starts a mock server that finds no tickets unless they are mocked,
     /// and points the connections of the active profile to it.
-    pub(super) async fn start_mock(&mut self) {
+    pub async fn start_mock(&mut self) {
         let mock = MockServer::start().await;
         mock::mount_missing_issues(&mock).await;
         for connection in self.list_connections().await.unwrap() {
@@ -132,6 +139,11 @@ impl TestService {
         self.mock = Some(mock);
     }
 
+    /// Returns the [`Nirvana`] of the service, for sharing it.
+    pub fn nirvana(&self) -> Arc<Nirvana> {
+        Arc::clone(&self.service)
+    }
+
     fn host(&self) -> String {
         self.mock
             .as_ref()
@@ -139,7 +151,7 @@ impl TestService {
     }
 
     /// Returns the data `connection` is seeded with.
-    pub(super) fn connection_data(&self, connection: TestConnection) -> ConnectionData {
+    pub fn connection_data(&self, connection: TestConnection) -> ConnectionData {
         let (name, token, kind, secret_store) = connection.spec();
         ConnectionData {
             name: name.to_string(),
@@ -152,20 +164,20 @@ impl TestService {
     }
 
     /// Adds `connection` to the active profile.
-    pub(super) async fn seed(&self, connection: TestConnection) {
+    pub async fn seed(&self, connection: TestConnection) {
         self.add_connection(self.connection_data(connection))
             .await
             .unwrap();
     }
 
     /// Creates the profile `name` and makes it active.
-    pub(super) async fn use_profile(&mut self, name: &str) {
+    pub async fn use_profile(&mut self, name: &str) {
         self.create_profile(name.to_string()).await.unwrap();
         self.switch_profile(name).await.unwrap();
     }
 
     /// Edits the settings of `connection`, keeping the ones that are `None`.
-    pub(super) async fn edit_settings(
+    pub async fn edit_settings(
         &self,
         connection: TestConnection,
         publish: Option<bool>,
@@ -182,16 +194,16 @@ impl TestService {
 
     /// Makes `connection` the connection of seeded tickets, or seeds them
     /// without one.
-    pub(super) fn use_connection(&mut self, connection: Option<TestConnection>) {
+    pub fn use_connection(&mut self, connection: Option<TestConnection>) {
         self.current_connection = connection;
     }
 
     /// Returns `connection` of the active profile.
-    pub(super) async fn connection(&self, connection: TestConnection) -> Connection {
+    pub async fn connection(&self, connection: TestConnection) -> Connection {
         self.get_connection(connection.name()).await.unwrap()
     }
 
-    pub(super) async fn seed_ticket(
+    pub async fn seed_ticket(
         &self,
         key: &str,
         title: &str,
@@ -216,7 +228,7 @@ impl TestService {
         .unwrap()
     }
 
-    pub(super) async fn seed_slot(
+    pub async fn seed_slot(
         &self,
         ticket: &ticket::Model,
         started_at: i64,
@@ -234,7 +246,7 @@ impl TestService {
         .unwrap()
     }
 
-    pub(super) async fn seed_publish_entry(
+    pub async fn seed_publish_entry(
         &self,
         slot: &slot::Model,
         connection: TestConnection,
@@ -255,11 +267,7 @@ impl TestService {
     }
 
     /// Returns the keys of the tickets that `list_tickets` returns.
-    pub(super) async fn ticket_keys(
-        &self,
-        connection: TicketConnection,
-        sort: TicketSort,
-    ) -> Vec<String> {
+    pub async fn ticket_keys(&self, connection: TicketConnection, sort: TicketSort) -> Vec<String> {
         self.list_tickets(connection, sort)
             .await
             .unwrap()
@@ -270,7 +278,7 @@ impl TestService {
 
     /// Mocks the ticket `key` with `title` in the API of the current
     /// connection's kind. The ticket must be requested at least once.
-    pub(super) async fn mock_issue(&self, key: &str, title: &str) {
+    pub async fn mock_issue(&self, key: &str, title: &str) {
         let connection = self
             .current_connection
             .expect("mocks need a current connection");
@@ -280,13 +288,13 @@ impl TestService {
 
     /// Mocks a Jira worklog of `seconds` on the ticket `key`. One such
     /// worklog is expected.
-    pub(super) async fn mock_worklog(&self, key: &str, seconds: i64) {
+    pub async fn mock_worklog(&self, key: &str, seconds: i64) {
         mock::mock_worklog(self.mock_server(), key, seconds).await;
     }
 
     /// Mocks a Linear comment on the ticket `key` that logs `duration`, such
     /// as "1h 5m". One such comment is expected.
-    pub(super) async fn mock_comment(&self, key: &str, duration: &str) {
+    pub async fn mock_comment(&self, key: &str, duration: &str) {
         mock::mock_comment(self.mock_server(), key, duration).await;
     }
 
@@ -295,7 +303,7 @@ impl TestService {
     }
 
     /// Returns the paths of the requests the mock server received.
-    pub(super) async fn requested_paths(&self) -> Vec<String> {
+    pub async fn requested_paths(&self) -> Vec<String> {
         let mock = self.mock.as_ref().expect("requests need start_mock");
         mock.received_requests()
             .await
@@ -313,7 +321,7 @@ impl TestService {
     }
 
     /// Returns the passwords stored in the keyring, sorted.
-    pub(super) fn keyring_passwords(&self) -> Vec<String> {
+    pub fn keyring_passwords(&self) -> Vec<String> {
         let mut passwords: Vec<String> = self
             .keyring_entries()
             .into_iter()
@@ -328,7 +336,7 @@ impl TestService {
     }
 
     /// Deletes every password stored in the keyring.
-    pub(super) fn clear_keyring(&self) {
+    pub fn clear_keyring(&self) {
         for entry in self.keyring_entries() {
             entry.delete_credential().unwrap();
         }

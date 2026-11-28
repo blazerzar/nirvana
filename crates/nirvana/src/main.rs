@@ -4,6 +4,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 
 mod about;
 mod cli;
+mod errors;
 mod gui;
 mod time;
 mod tokens;

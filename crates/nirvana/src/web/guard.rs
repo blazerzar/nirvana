@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use axum::body::HttpBody;
 use axum::extract::{Request, State};
 use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
 use axum::http::{HeaderName, Method, StatusCode};
@@ -23,7 +24,8 @@ impl Guard {
     }
 
     /// Accepts a request with the allowed `Host`. A request other than `GET`
-    /// or `HEAD` also needs the allowed `Origin` and a JSON content type.
+    /// or `HEAD` also needs the allowed `Origin`, and a JSON content type if
+    /// it has a body.
     fn verify(&self, request: &Request) -> Result<(), Error> {
         let header = |name: HeaderName| {
             request
@@ -44,7 +46,8 @@ impl Guard {
         let is_json = header(CONTENT_TYPE)
             .and_then(|value| value.split(';').next())
             .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"));
-        if !is_json {
+        let has_body = request.body().size_hint().exact() != Some(0);
+        if has_body && !is_json {
             return Err(Error::new(
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 "content type must be application/json",

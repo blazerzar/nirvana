@@ -23,7 +23,7 @@ fn Sidebar() -> impl IntoView {
             <div class="nav">
                 <NavItem label="Timesheet" />
                 <NavItem label="Tickets" />
-                <NavItem label="Profiles & connections" />
+                <NavItem label="Profiles" />
                 <NavItem label="Settings" />
             </div>
         </nav>

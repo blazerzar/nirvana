@@ -4,6 +4,8 @@ use std::iter;
 
 use nirvana_core::{DomainError, NirvanaError};
 
+pub(super) use crate::errors::chain;
+
 const START_FAILED: &str = "couldn't start nirvana";
 const DATABASE_FAILED: &str = "couldn't open the database";
 const PROFILE_FAILED: &str = "couldn't load the profile";
@@ -47,15 +49,6 @@ impl Failure {
         };
         Self::from_error(text, error)
     }
-}
-
-/// Joins the messages of `error` and the errors that caused it, outermost
-/// first.
-pub(super) fn chain(error: &(dyn Error + 'static)) -> String {
-    iter::successors(Some(error), |&e| e.source())
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
 }
 
 /// Returns why a domain error failed, for the errors a user can act on.
@@ -104,12 +97,6 @@ fn io_reason(error: &(dyn Error + 'static)) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn chain_joins_the_error_and_its_sources() {
-        let error = NirvanaError::from(io::Error::other("disk full"));
-        assert_eq!(chain(&error), "I/O error: disk full");
-    }
 
     #[test]
     fn io_errors_give_their_kind_as_reason() {

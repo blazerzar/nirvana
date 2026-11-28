@@ -4,6 +4,8 @@ mod api;
 mod assets;
 mod guard;
 mod pages;
+#[cfg(test)]
+mod testing;
 
 use std::io::{self, ErrorKind};
 use std::net::{Ipv4Addr, SocketAddrV4};
@@ -191,8 +193,11 @@ mod tests {
         let response = get(HOST_VALUE, "/api/info").await;
 
         assert_eq!(response.status(), StatusCode::OK);
-        let expected = format!(r#"{{"version":"{}"}}"#, env!("CARGO_PKG_VERSION"));
-        assert_eq!(body(response).await, expected);
+        let info: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+        assert_eq!(info["version"], env!("CARGO_PKG_VERSION"));
+        assert!(info["is_dev"].is_boolean(), "{info}");
+        assert!(info["keyring"]["backend"].is_string(), "{info}");
+        assert!(info["db_file"].is_string(), "{info}");
     }
 
     #[tokio::test]

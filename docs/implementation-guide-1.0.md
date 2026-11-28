@@ -349,7 +349,7 @@ decisions here (rounding, single active connection, …).
 
 - **Shell**: sidebar 232px (≥1200px). Logo, profile switcher (avatar letter,
   name, status dot + first host; the dropdown has a checkmark, connection
-  count and "+ new profile"), nav (Timesheet, Profiles & connections,
+  count and "+ new profile"), nav (Timesheet, Profiles,
   Settings), and a "desktop app" card showing the running ticket + minutes.
   Under 1200px it becomes a top bar with nav + profile dropdown. Under 720px
   it becomes a top bar with ☰, and the menu opens as a full-height sheet.
@@ -374,7 +374,7 @@ decisions here (rounding, single active connection, …).
   bar against 8h. Footer shows the month total. Clicking a cell goes to that
   week. Small screens get a compact month and a day list (day chips + cards +
   "+ add log to <day>").
-- **Profiles & connections** (`/profiles`): profile list (active badge) +
+- **Profiles** (`/profiles`): profile list (active badge) +
   detail ("active on this machine" or "switch to this profile"). Connections
   are listed with "status checked every 60 s" and "+ add connection". A
   connection card shows the name + provider tag, host · user · auth, a

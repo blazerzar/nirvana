@@ -88,6 +88,7 @@
   align-items: center;
   gap: var(--space-150);
   padding: var(--space-200) var(--space-300);
+  border-bottom: 1px solid var(--border-default);
 }
 
 .profile-title {
@@ -141,4 +142,93 @@
   content: "×";
   margin-right: var(--space-100);
   color: var(--status-danger);
+}
+
+.profile-body {
+  padding: var(--space-200) var(--space-300) var(--space-250);
+}
+
+.profile-body .section-label {
+  margin: 0 0 var(--space-100);
+}
+
+.connections-empty {
+  margin: 0;
+  padding: var(--space-300) var(--space-200);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  line-height: var(--line-height-relaxed);
+  text-align: center;
+}
+
+.connections-empty b {
+  color: var(--text-primary);
+  font-weight: inherit;
+}
+
+.connections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+}
+
+.connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-200);
+  padding: var(--space-150) var(--space-200);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.connection-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.connection-name b {
+  font-weight: var(--weight-semibold);
+}
+
+.provider-tag {
+  padding: var(--space-025) var(--space-075);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-default);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs2);
+  line-height: var(--line-height-snug);
+  white-space: nowrap;
+}
+
+.connection-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-025);
+  min-width: 0;
+}
+
+.connection-sign-in {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-075);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.connection-warning {
+  color: var(--status-warning);
 }

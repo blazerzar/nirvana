@@ -70,6 +70,11 @@ struct Edit {
 }
 
 #[derive(Deserialize)]
+struct List {
+    profile: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct Delete {
     #[serde(default)]
     with_tickets: bool,
@@ -83,8 +88,14 @@ struct NewConnectionTest {
     token: SecretString,
 }
 
-async fn list(State(nirvana): State<Arc<Nirvana>>) -> Result<Json<Vec<Connection>>, Error> {
-    let connections = nirvana.list_connections().await?;
+async fn list(
+    State(nirvana): State<Arc<Nirvana>>,
+    Query(list): Query<List>,
+) -> Result<Json<Vec<Connection>>, Error> {
+    let connections = match list.profile {
+        Some(profile) => nirvana.list_profile_connections(&profile).await?,
+        None => nirvana.list_connections().await?,
+    };
     Ok(Json(
         connections.into_iter().map(Connection::from).collect(),
     ))
@@ -217,6 +228,22 @@ mod tests {
             server.get("/api/connections").await,
             (StatusCode::OK, json!([]))
         );
+    }
+
+    #[tokio::test]
+    async fn lists_connections_of_the_given_profile() {
+        let mut server = TestServer::new(&[Linear]).await;
+        server.use_profile("work").await;
+
+        let (status, body) = server.get("/api/connections?profile=test").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body[0]["name"], "Test Linear");
+        assert_eq!(
+            server.get("/api/connections").await,
+            (StatusCode::OK, json!([]))
+        );
+        let (status, _) = server.get("/api/connections?profile=nope").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]

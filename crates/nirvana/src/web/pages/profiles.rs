@@ -21,7 +21,7 @@ pub(super) fn Profiles() -> impl IntoView {
                 <Button label="+ new profile" click="creating = true" />
             </PageHead>
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
-            <div class="profiles" x-cloak x-show="profiles.length">
+            <div class="profiles" x-cloak x-show="viewing !== null">
                 <ProfileList />
                 <ProfileDetail />
             </div>
@@ -39,7 +39,7 @@ fn ProfileList() -> impl IntoView {
                 <a
                     class="profile-item"
                     x-bind:href="href(profile.name)"
-                    x-bind:class="{ selected: profile.name === viewing }"
+                    x-bind:class="{ selected: profile.name === selected }"
                     x-on:click="open($event, profile.name)"
                 >
                     <span class="avatar" x-text="[...profile.name][0].toUpperCase()"></span>
@@ -71,16 +71,51 @@ fn ProfileDetail() -> impl IntoView {
                     />
                 </template>
             </div>
+            <Connections />
             <div class="profile-delete">
                 <span class="profile-delete-hint" x-text=DELETE_HINT></span>
                 <Button
                     label="delete profile"
                     danger=true
-                    disabled="busy"
-                    click="deleting = true"
+                    click="busy || loading || (deleting = true)"
                 />
             </div>
         </section>
+    }
+}
+
+#[component]
+fn Connections() -> impl IntoView {
+    view! {
+        <div class="profile-body">
+            <div class="section-label">"connections"</div>
+            <p class="connections-empty" x-cloak x-show="connections?.length === 0">
+                "no connections yet. slots in "
+                <b x-text="viewing"></b>
+                " stay local until you add one."
+            </p>
+            <div class="connections">
+                <template x-for="connection in connections ?? []" x-bind:key="connection.name">
+                    <div class="connection">
+                        <span class="connection-name">
+                            <b x-text="connection.name"></b>
+                            <span class="provider-tag" x-text="provider(connection)"></span>
+                        </span>
+                        <span class="connection-info">
+                            <span class="connection-sign-in" x-text="signIn(connection)"></span>
+                            <span class="connection-meta">
+                                <span x-text="mode(connection)"></span>
+                                <span
+                                    class="connection-warning"
+                                    x-show="connection.storage === 'plaintext'"
+                                    x-text="`· ${secret(connection)} in plain text`"
+                                ></span>
+                            </span>
+                        </span>
+                    </div>
+                </template>
+            </div>
+        </div>
     }
 }
 

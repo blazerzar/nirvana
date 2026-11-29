@@ -390,7 +390,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       home when the active profile has connections.
 - [ ] Redirect to setup when there is no profile or connection.
 - [x] Profiles page, sidebar nav links, new and delete profile modals.
-- [ ] List connections of any profile.
+- [x] List connections of any profile.
 - [ ] Connections on the profiles page: list, test, settings, add, remove.
       Connections of other profiles are read only.
 - [ ] Connection tokens on the profiles page: update and move.

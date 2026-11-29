@@ -320,6 +320,10 @@ mod tests {
                 html.contains(r#"x-data="deleteProfile(viewing)""#),
                 "{html}"
             );
+            assert!(
+                html.contains(r#"x-for="connection in connections ?? []""#),
+                "{html}"
+            );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="!$store.auth.missing">"#),

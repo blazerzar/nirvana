@@ -6,6 +6,7 @@
 //! scheme or trailing slash.
 
 use nirvana_entity::connection::Entity as ConnectionEntity;
+use nirvana_entity::profile::Entity as ProfileEntity;
 use nirvana_entity::{
     connection, credential, jira_settings, linear_settings, publish_entry, slot, ticket,
 };
@@ -252,6 +253,23 @@ impl Nirvana {
     /// query fails.
     pub async fn list_connections(&self) -> Result<Vec<Connection>, NirvanaError> {
         let profile = self.find_active_profile().await?;
+        self.find_connections(profile.id).await
+    }
+
+    /// Returns the connections of the profile named `name`, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the profile does not exist, a connection has
+    /// invalid settings or no credential, or the database query fails.
+    pub async fn list_profile_connections(
+        &self,
+        name: &str,
+    ) -> Result<Vec<Connection>, NirvanaError> {
+        let profile = ProfileEntity::find_by_name(name)
+            .one(&self.db)
+            .await?
+            .ok_or_else(|| DomainError::ProfileNotFound(name.to_owned()))?;
         self.find_connections(profile.id).await
     }
 
@@ -1171,6 +1189,28 @@ mod tests {
         );
         service.use_profile("work").await;
         assert!(service.list_connections().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn list_profile_connections_returns_connections_of_any_profile() {
+        let mut service = TestService::new(&[Jira]).await;
+        service.use_profile("work").await;
+
+        let connections = service.list_profile_connections("test").await.unwrap();
+        assert_eq!(
+            connections
+                .iter()
+                .map(|c| c.model.name.as_str())
+                .collect::<Vec<_>>(),
+            ["Test Jira"]
+        );
+        let connections = service.list_profile_connections("work").await.unwrap();
+        assert!(connections.is_empty());
+        let err = service.list_profile_connections("nope").await.unwrap_err();
+        assert!(matches!(
+            err,
+            NirvanaError::Domain(DomainError::ProfileNotFound(name)) if name == "nope"
+        ));
     }
 
     #[tokio::test]

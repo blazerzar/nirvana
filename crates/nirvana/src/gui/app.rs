@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use iced::advanced::widget::operation::focusable;
 use iced::advanced::widget::{self};
@@ -18,6 +19,9 @@ use super::state::{
 };
 use super::windows::{Window, Windows};
 use super::{changes, shortcuts, views};
+
+const RESTORE_CHECK_INTERVAL: Duration = Duration::from_millis(50);
+const RESTORE_CHECKS: u8 = 20;
 
 pub(super) struct Gui {
     nirvana: Option<Result<Arc<Nirvana>, Failure>>,
@@ -249,7 +253,7 @@ impl Gui {
                 self.idle_dialog = Some(idle_dialog::Dialog::new(period, running));
                 let open = self.update(Message::OpenModal(Modal::Idle));
                 let focus = self.open_main().then(|window| {
-                    Task::batch([window::minimize(window, false), window::gain_focus(window)])
+                    window::minimize(window, false).chain(focus_restored(window, RESTORE_CHECKS))
                 });
                 return Task::batch([open, focus]);
             }
@@ -600,6 +604,16 @@ fn rescaled(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
         Event::Window(window::Event::Rescaled(factor)) => Some(Message::Rescaled(id, factor)),
         _ => None,
     }
+}
+
+/// Focuses the window once it is no longer minimized, since restoring a
+/// window can finish after the restore was requested.
+fn focus_restored(window: window::Id, checks_left: u8) -> Task<Message> {
+    window::is_minimized(window).then(move |minimized| match minimized {
+        Some(true) if checks_left > 0 => Task::future(tokio::time::sleep(RESTORE_CHECK_INTERVAL))
+            .then(move |()| focus_restored(window, checks_left - 1)),
+        _ => window::gain_focus(window),
+    })
 }
 
 async fn load() -> Result<Loaded, NirvanaError> {

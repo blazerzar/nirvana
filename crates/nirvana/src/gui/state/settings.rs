@@ -40,6 +40,7 @@ pub(in crate::gui) enum ServerStatus {
 
 #[derive(Clone)]
 pub(in crate::gui) enum Message {
+    Theme(Theme),
     IdleEnabled(bool),
     ToggleIdleAfter,
     CloseIdleAfter,
@@ -122,6 +123,10 @@ impl State {
 
     pub(in crate::gui) fn is_available(&self) -> bool {
         self.settings.is_some()
+    }
+
+    pub(in crate::gui) fn theme(&self) -> Option<Theme> {
+        self.settings.as_ref().map(|settings| settings.theme)
     }
 
     pub(in crate::gui) fn idle(&self) -> Option<&IdleConfig> {
@@ -278,6 +283,10 @@ impl State {
         };
         let idle = &mut settings.idle;
         match message {
+            Message::Theme(theme) => {
+                settings.theme = theme;
+                return save_theme(nirvana.clone(), theme);
+            }
             Message::ToggleIdleAfter => self.idle_after_open = !self.idle_after_open,
             Message::CloseIdleAfter => self.idle_after_open = false,
             Message::IdleEnabled(enabled) => {
@@ -338,6 +347,16 @@ fn toggled(methods: &[IdleMethod], method: IdleMethod) -> Vec<IdleMethod> {
 fn save(nirvana: Arc<Nirvana>, idle: IdleConfig) -> Task<Message> {
     Task::future(async move {
         match nirvana.set_idle(idle).await {
+            Ok(()) => None,
+            Err(e) => Some(save_failed(&nirvana, e).await),
+        }
+    })
+    .and_then(Task::done)
+}
+
+fn save_theme(nirvana: Arc<Nirvana>, theme: Theme) -> Task<Message> {
+    Task::future(async move {
+        match nirvana.set_theme(theme).await {
             Ok(()) => None,
             Err(e) => Some(save_failed(&nirvana, e).await),
         }
@@ -525,6 +544,24 @@ mod tests {
 
         assert_eq!(state.settings, Some(saved));
         assert_eq!(state.port_input(), "5167");
+    }
+
+    #[tokio::test]
+    async fn failed_theme_save_restores_the_saved_theme() {
+        let dir = tempfile::tempdir().unwrap();
+        let nirvana = Arc::new(Nirvana::open_in(dir.path()).await.unwrap());
+        let saved = nirvana.desktop_settings().await.unwrap();
+        let mut state = on_any_port(&nirvana).await;
+        let nirvana = Some(Ok(nirvana));
+
+        _ = state.update(Message::Theme(Theme::Dark), nirvana.as_ref());
+        assert_eq!(state.theme(), Some(Theme::Dark));
+
+        let e = Arc::new(NirvanaError::from(DomainError::ConfigKeyRequired(
+            "gui.theme".into(),
+        )));
+        _ = state.update(Message::SaveFailed(e, Some(saved)), nirvana.as_ref());
+        assert_eq!(state.theme(), Some(Theme::System));
     }
 
     #[test]

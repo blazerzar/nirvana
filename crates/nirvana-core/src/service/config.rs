@@ -3,7 +3,7 @@
 //! Keys are `section.key`, see [`KEYS`]. `core.profile` is changed by
 //! switching the active profile and cannot be unset.
 
-use crate::config::{self, AppConfig, ConfigError, IdleConfig, KEYS};
+use crate::config::{self, AppConfig, ConfigError, IdleConfig, KEYS, Theme};
 use crate::domain::{ConfigEntry, DesktopSettings};
 use crate::errors::{DomainError, NirvanaError};
 use crate::logging;
@@ -139,6 +139,15 @@ impl Nirvana {
         self.save_config(|config| config.core.port = port).await
     }
 
+    /// Sets `gui.theme` and saves the config.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the config is unavailable or cannot be saved.
+    pub async fn set_theme(&self, theme: Theme) -> Result<(), NirvanaError> {
+        self.save_config(|config| config.gui.theme = theme).await
+    }
+
     /// Sets `gui.server` and saves the config.
     ///
     /// # Errors
@@ -219,7 +228,7 @@ mod tests {
     use std::io::Write;
 
     use super::*;
-    use crate::config::{IdleMethod, LogLevel, Theme};
+    use crate::config::{IdleMethod, LogLevel};
     use crate::service::test_service::TestService;
 
     fn append_default_theme(service: &TestService) {
@@ -363,6 +372,17 @@ mod tests {
         service.set_port(8080).await.unwrap();
 
         assert!(changes.try_recv().is_ok());
+    }
+
+    #[tokio::test]
+    async fn set_theme_saves_theme() {
+        let service = TestService::new(&[]).await;
+
+        service.set_theme(Theme::Dark).await.unwrap();
+
+        assert_eq!(service.desktop_settings().await.unwrap().theme, Theme::Dark);
+        let saved = AppConfig::load(&service.paths).await.unwrap();
+        assert_eq!(saved.gui.theme, Theme::Dark);
     }
 
     #[tokio::test]

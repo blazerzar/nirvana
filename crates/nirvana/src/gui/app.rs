@@ -192,10 +192,15 @@ impl Gui {
                 return self.show_error_in_main(failure);
             }
             Message::Settings(message) => {
-                return self
+                let theme = self.settings.theme();
+                let task = self
                     .settings
                     .update(message, self.nirvana.as_ref())
                     .map(Message::Settings);
+                if let Some(changed) = self.settings.theme().filter(|&new| Some(new) != theme) {
+                    self.appearance.set_theme(changed);
+                }
+                return task;
             }
             Message::ToggleScreen(screen) if self.can_show(screen) => {
                 let shown = if self.screen == screen {
@@ -534,9 +539,13 @@ impl Gui {
             Some(Window::Info(info)) => views::info(info, toast),
             _ => {
                 let header = views::header(self.profile.as_ref(), self.screen, &self.settings);
-                let screen = match (self.screen, self.settings.idle(), self.profile.as_ref()) {
-                    (Screen::Settings, Some(idle), _) => (
-                        views::settings_view(idle, &self.settings),
+                let screen = match (
+                    self.screen,
+                    self.settings.theme().zip(self.settings.idle()),
+                    self.profile.as_ref(),
+                ) {
+                    (Screen::Settings, Some((theme, idle)), _) => (
+                        views::settings_view(theme, idle, &self.settings),
                         views::settings_bar(self.settings.is_web_available()),
                     ),
                     (Screen::Overview, _, Some(ProfileState::Active(profile))) => {

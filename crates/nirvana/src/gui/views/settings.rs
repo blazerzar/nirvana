@@ -1,12 +1,12 @@
 use iced::alignment::Vertical;
 use iced::widget::{Column, column, container, row, rule, text, text_input};
 use iced::{Color, Element, Length, Padding, Theme};
-use nirvana_core::{IdleConfig, IdleMethod};
+use nirvana_core::{IdleConfig, IdleMethod, Theme as AppTheme};
 
 use super::start::input_style;
 use super::{border, done_bar, screen_heading};
 use crate::gui::app::{Message, Screen};
-use crate::gui::components::{Size, select, toggle, toggle_chip, tracked_text};
+use crate::gui::components::{Size, segmented, select, toggle, toggle_chip, tracked_text};
 use crate::gui::design_system::typography::{BODY, BODY_LG, CAPTION, LABEL_CAPS};
 use crate::gui::design_system::{Tokens, space, tokens};
 use crate::gui::state::settings::{self, IdleAfter, ServerStatus};
@@ -15,11 +15,27 @@ const COLUMN_GAP: f32 = 32.0;
 const PORT_INPUT_WIDTH: f32 = 72.0;
 
 pub(in crate::gui) fn settings_view<'a>(
+    theme: AppTheme,
     idle: &'a IdleConfig,
     settings: &'a settings::State,
 ) -> Element<'a, Message> {
     let heading = screen_heading("desktop settings", "this machine only")
         .padding(Padding::from([space::S200, space::S300]).bottom(space::S075));
+
+    let app = section(
+        "APP",
+        [setting(
+            "theme",
+            (theme == AppTheme::System).then(|| caption("follows the system appearance", true)),
+            true,
+            segmented(
+                [AppTheme::System, AppTheme::Light, AppTheme::Dark]
+                    .map(|theme| (theme, theme_label(theme).to_owned())),
+                theme,
+                |theme| Message::Settings(settings::Message::Theme(theme)),
+            ),
+        )],
+    );
 
     let idle_after = IdleAfter::of(idle);
     let methods = row(IdleMethod::ALL.into_iter().map(|method| {
@@ -103,8 +119,8 @@ pub(in crate::gui) fn settings_view<'a>(
         ],
     );
     let columns = row![
-        container(tracking).width(Length::Fill),
-        container(server).width(Length::Fill)
+        container(column![app, server]).width(Length::Fill),
+        container(tracking).width(Length::Fill)
     ]
     .spacing(COLUMN_GAP)
     .padding([space::S100, space::S300]);
@@ -167,6 +183,14 @@ fn caption<'a>(description: &'a str, enabled: bool) -> Element<'a, Message> {
             }
         })
         .into()
+}
+
+fn theme_label(theme: AppTheme) -> &'static str {
+    match theme {
+        AppTheme::System => "system",
+        AppTheme::Light => "light",
+        AppTheme::Dark => "dark",
+    }
 }
 
 fn method_label(method: IdleMethod) -> &'static str {

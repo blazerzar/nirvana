@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
 use crate::web::PROFILES;
-use crate::web::pages::ui::KeyNotice;
+use crate::web::pages::ui::{KeyNotice, Keyed};
 
 /// The sidebar and the content pane around a page, with the nav link to the
 /// `current` path marked.
@@ -15,7 +15,7 @@ pub(super) fn Shell(
             <Sidebar current />
             <main class="content">
                 <KeyNotice />
-                {children.map(|children| children())}
+                {children.map(|children| view! { <Keyed>{children()}</Keyed> })}
             </main>
         </div>
     }

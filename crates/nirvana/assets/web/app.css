@@ -139,7 +139,16 @@ body {
 }
 
 .page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-200);
   margin-bottom: var(--space-250);
+}
+
+.page-heading {
+  flex: 1;
+  min-width: 0;
 }
 
 .page-title {
@@ -170,9 +179,57 @@ body {
   box-shadow: var(--shadow-lg);
 }
 
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-200);
+  background: var(--bg-overlay);
+}
+
+.overlay .modal {
+  width: 520px;
+  max-width: 100%;
+}
+
 .modal-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-150);
   padding: var(--space-200) var(--space-250);
   border-bottom: 1px solid var(--border-default);
+}
+
+.modal-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-close {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-snug);
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  color: var(--text-primary);
+}
+
+.modal-close:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.keyed {
+  display: contents;
 }
 
 .modal-title {
@@ -322,6 +379,24 @@ body {
 
 .button.primary:active {
   background: var(--fill-accent-pressed);
+}
+
+.button.danger {
+  border-color: var(--status-danger);
+  color: var(--status-danger);
+}
+
+.button.primary.danger {
+  background: var(--status-danger);
+  color: var(--bg-default);
+}
+
+.button.primary.danger:hover {
+  filter: brightness(0.94);
+}
+
+.button.primary.danger:active {
+  filter: brightness(0.88);
 }
 
 .button:disabled {

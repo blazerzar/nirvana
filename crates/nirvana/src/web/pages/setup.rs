@@ -2,7 +2,7 @@ use leptos::prelude::*;
 
 use crate::web::HOME;
 use crate::web::pages::connection::{ConnectionFields, ConnectionTest, storages};
-use crate::web::pages::ui::{Button, Field, Input, KeyNotice, Modal};
+use crate::web::pages::ui::{Button, Field, Input, KeyNotice, Keyed, Modal};
 
 const STEPS: [&str; 3] = [
     "create a profile",
@@ -25,16 +25,13 @@ pub(super) fn Setup(keyring: bool) -> impl IntoView {
                 <img src="/logo.svg" width="32" height="32" alt="" />
                 <h1 class="setup-title">"Set up Nirvana"</h1>
             </div>
-            <p
-                class="field-error"
-                x-cloak
-                x-show="error && !$store.auth.missing"
-                x-text="error"
-            ></p>
-            <Steps />
-            <ProfileStep />
-            <ConnectStep keyring />
-            <DoneStep />
+            <Keyed>
+                <p class="field-error" x-cloak x-show="error" x-text="error"></p>
+                <Steps />
+                <ProfileStep />
+                <ConnectStep keyring />
+                <DoneStep />
+            </Keyed>
         </main>
     }
 }

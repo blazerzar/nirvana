@@ -1,21 +1,32 @@
 use leptos::prelude::*;
 
-use crate::web::pages::ui::{Button, PageHead};
+use crate::web::pages::ui::{Button, Field, Input, Modal, Overlay, PageHead};
+
+const DELETE_HINT: &str =
+    "`removes ${viewing}'s slots, tickets and connections from this machine.`";
 
 /// The profiles and the detail of the viewed one.
 #[component]
 pub(super) fn Profiles() -> impl IntoView {
     view! {
-        <div x-data="profiles">
+        <div
+            x-data="profiles"
+            x-on:profile-created="created($event.detail.name)"
+            x-on:profile-deleted="deleted"
+        >
             <PageHead
                 title="Profiles"
                 sub="each profile keeps its own slots, connections and settings."
-            />
-            <p class="page-error" x-cloak x-show="error && !$store.auth.missing" x-text="error"></p>
+            >
+                <Button label="+ new profile" click="creating = true" />
+            </PageHead>
+            <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <div class="profiles" x-cloak x-show="profiles.length">
                 <ProfileList />
                 <ProfileDetail />
             </div>
+            <NewProfile />
+            <DeleteProfile />
         </div>
     }
 }
@@ -60,6 +71,93 @@ fn ProfileDetail() -> impl IntoView {
                     />
                 </template>
             </div>
+            <div class="profile-delete">
+                <span class="profile-delete-hint" x-text=DELETE_HINT></span>
+                <Button
+                    label="delete profile"
+                    danger=true
+                    disabled="busy"
+                    click="deleting = true"
+                />
+            </div>
         </section>
+    }
+}
+
+#[component]
+fn NewProfile() -> impl IntoView {
+    view! {
+        <Overlay
+            show="creating"
+            data="profileForm({ switch: true })"
+            close="creating = false"
+        >
+            <form x-on:submit.prevent="submit">
+                <Modal
+                    title="new profile"
+                    sub="a separate set of slots, connections and settings."
+                    close="creating = false"
+                    disabled="busy"
+                    footer=view! {
+                        <Button label="cancel" disabled="busy" click="creating = false" />
+                        <Button
+                            label="create profile"
+                            primary=true
+                            submit=true
+                            disabled="!valid || busy"
+                        />
+                    }
+                >
+                    <Field label="name" error="error">
+                        <Input model="name" placeholder="e.g. personal" autofocus=true />
+                    </Field>
+                </Modal>
+            </form>
+        </Overlay>
+    }
+}
+
+#[component]
+fn DeleteProfile() -> impl IntoView {
+    view! {
+        <Overlay show="deleting" data="deleteProfile(viewing)" close="deleting = false">
+            <form x-on:submit.prevent="submit">
+                <Modal
+                    title="delete profile?"
+                    title_text="`delete ${name}?`"
+                    sub="this can't be undone."
+                    close="deleting = false"
+                    disabled="busy"
+                    footer=view! {
+                        <Button label="cancel" disabled="busy" click="deleting = false" />
+                        <Button
+                            label="delete profile"
+                            primary=true
+                            danger=true
+                            submit=true
+                            disabled="!confirmed || busy"
+                        />
+                    }
+                >
+                    <div class="section-label">"removed from this machine"</div>
+                    <ul class="removed-list">
+                        <li>"slots"</li>
+                        <li>"tickets"</li>
+                        <li>"connections and their stored tokens"</li>
+                    </ul>
+                    <label class="field">
+                        <span class="field-label" x-text="`type ${name} to confirm`"></span>
+                        <input
+                            class="input"
+                            type="text"
+                            x-model="typed"
+                            x-bind:placeholder="name"
+                            x-init="$nextTick(() => $el.focus())"
+                        />
+                        <span class="field-error" x-cloak x-show="error" x-text="error"></span>
+                    </label>
+                </Modal>
+            </form>
+        </Overlay>
     }
 }

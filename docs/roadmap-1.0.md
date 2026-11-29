@@ -389,7 +389,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Desktop setup opens web setup at its current step, setup redirects to
       home when the active profile has connections.
 - [ ] Redirect to setup when there is no profile or connection.
-- [ ] Profiles page, sidebar nav links and new profile modal.
+- [x] Profiles page, sidebar nav links, new and delete profile modals.
 - [ ] List connections of any profile.
 - [ ] Connections on the profiles page: list, test, settings, add, remove.
       Connections of other profiles are read only.

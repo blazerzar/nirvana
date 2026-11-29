@@ -310,7 +310,21 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(r#"x-data="profiles""#), "{html}");
+            assert!(html.contains(r#"<template x-if="creating">"#), "{html}");
+            assert!(
+                html.contains(r#"x-data="profileForm({ switch: true })""#),
+                "{html}"
+            );
+            assert!(html.contains(r#"<template x-if="deleting">"#), "{html}");
+            assert!(
+                html.contains(r#"x-data="deleteProfile(viewing)""#),
+                "{html}"
+            );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
+            assert!(
+                html.contains(r#"<template x-if="!$store.auth.missing">"#),
+                "{html}"
+            );
         }
     }
 
@@ -344,6 +358,10 @@ mod tests {
             "{html}"
         );
         assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
+        assert!(
+            html.contains(r#"<template x-if="!$store.auth.missing">"#),
+            "{html}"
+        );
     }
 
     #[tokio::test]

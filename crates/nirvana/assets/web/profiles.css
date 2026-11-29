@@ -108,3 +108,37 @@
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
 }
+
+.profile-delete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-150);
+  padding: var(--space-150) var(--space-300);
+  border-top: 1px solid var(--border-default);
+}
+
+.profile-delete-hint {
+  flex: 1;
+  min-width: 200px;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.removed-list {
+  margin: var(--space-075) 0 var(--space-150);
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.removed-list li {
+  padding: var(--space-025) 0;
+}
+
+.removed-list li::before {
+  content: "×";
+  margin-right: var(--space-100);
+  color: var(--status-danger);
+}

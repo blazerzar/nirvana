@@ -10,30 +10,95 @@ pub(super) fn KeyNotice() -> impl IntoView {
     }
 }
 
-/// The title of a page with its description.
+/// The title of a page with its description and the page's actions.
 #[component]
-pub(super) fn PageHead(title: &'static str, sub: &'static str) -> impl IntoView {
+pub(super) fn PageHead(
+    title: &'static str,
+    sub: &'static str,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
     view! {
         <div class="page-head">
-            <h1 class="page-title">{title}</h1>
-            <p class="page-sub">{sub}</p>
+            <div class="page-heading">
+                <h1 class="page-title">{title}</h1>
+                <p class="page-sub">{sub}</p>
+            </div>
+            {children.map(|children| children())}
         </div>
     }
 }
 
-/// A card with a title, a subtitle, a body and a footer of actions.
+/// Renders its children only while the page has the web key.
+#[component]
+pub(super) fn Keyed(children: Children) -> impl IntoView {
+    view! {
+        <div class="keyed" x-data>
+            <template x-if="!$store.auth.missing">
+                <div class="keyed">{children()}</div>
+            </template>
+        </div>
+    }
+}
+
+/// A scrim over the page with its children in the middle, shown while the
+/// `show` expression is true, with the `data` component around them.
+/// Clicking the scrim or pressing Escape runs the `close` expression, unless
+/// the component is `busy`. The children are created again each time it
+/// opens.
+#[component]
+pub(super) fn Overlay(
+    show: &'static str,
+    data: &'static str,
+    close: &'static str,
+    children: Children,
+) -> impl IntoView {
+    let close = format!("busy || ({close})");
+    view! {
+        <template x-if=show>
+            <div
+                class="overlay"
+                x-data=data
+                x-on:click.self=close.clone()
+                x-on:keydown.escape.window=close
+            >
+                {children()}
+            </div>
+        </template>
+    }
+}
+
+/// A card with a title, a subtitle, a body and a footer of actions. The
+/// optional `title_text` expression replaces the title. With `close`, a ×
+/// button in the head runs that expression, disabled while the `disabled`
+/// expression is true.
 #[component]
 pub(super) fn Modal(
     title: &'static str,
     sub: &'static str,
     footer: impl IntoView + 'static,
+    #[prop(optional)] title_text: Option<&'static str>,
+    #[prop(optional)] close: Option<&'static str>,
+    #[prop(optional)] disabled: Option<&'static str>,
     children: Children,
 ) -> impl IntoView {
     view! {
         <div class="modal">
             <div class="modal-head">
-                <div class="modal-title">{title}</div>
-                <div class="modal-sub">{sub}</div>
+                <div class="modal-heading">
+                    <div class="modal-title" x-text=title_text>
+                        {title}
+                    </div>
+                    <div class="modal-sub">{sub}</div>
+                </div>
+                {close.map(|close| {
+                    view! {
+                        <button class="modal-close" type="button" aria-label="close"
+                            x-on:click=close x-bind:disabled=disabled
+                        >
+                            "×"
+                        </button>
+                    }
+                })}
             </div>
             <div class="modal-body">{children()}</div>
             <div class="modal-footer">{footer}</div>
@@ -60,10 +125,23 @@ pub(super) fn Field(
     }
 }
 
-/// A text input bound to the `model` expression.
+/// A text input bound to the `model` expression, focused when it is shown
+/// with `autofocus`.
 #[component]
-pub(super) fn Input(model: &'static str, placeholder: &'static str) -> impl IntoView {
-    view! { <input class="input" type="text" x-model=model placeholder=placeholder /> }
+pub(super) fn Input(
+    model: &'static str,
+    placeholder: &'static str,
+    #[prop(optional)] autofocus: bool,
+) -> impl IntoView {
+    view! {
+        <input
+            class="input"
+            type="text"
+            x-model=model
+            placeholder=placeholder
+            x-init=autofocus.then_some("$nextTick(() => $el.focus())")
+        />
+    }
 }
 
 /// A masked text input bound to the `model` expression, with a button that
@@ -149,12 +227,13 @@ pub(super) fn Toggle(
     }
 }
 
-/// A button, disabled while the `disabled` expression is true, that runs the
+/// A button, primary or for a destructive action, disabled while the `disabled` expression is true, that runs the
 /// `click` expression.
 #[component]
 pub(super) fn Button(
     label: &'static str,
     #[prop(optional)] primary: bool,
+    #[prop(optional)] danger: bool,
     #[prop(optional)] submit: bool,
     #[prop(optional)] disabled: Option<&'static str>,
     #[prop(optional)] click: Option<&'static str>,
@@ -163,6 +242,7 @@ pub(super) fn Button(
         <button
             class="button"
             class:primary=primary
+            class:danger=danger
             type=if submit { "submit" } else { "button" }
             x-bind:disabled=disabled
             x-on:click=click

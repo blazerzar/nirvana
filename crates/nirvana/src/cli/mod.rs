@@ -105,7 +105,18 @@ enum Command {
         command: Config,
     },
     /// Serve nirvana web and the REST API until stopped with ctrl-c
-    Serve,
+    Serve(ServeArgs),
+}
+
+#[derive(Args, Debug)]
+struct ServeArgs {
+    /// Print the key for nirvana web and the API, then exit
+    #[arg(long, conflicts_with = "rotate_key")]
+    key: bool,
+    /// Replace the key for nirvana web and the API, print the new one, then
+    /// exit
+    #[arg(long)]
+    rotate_key: bool,
 }
 
 #[derive(Args, Debug)]
@@ -622,7 +633,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
             Config::Set { key, value } => config::set(key, value).await,
             Config::Unset { key } => config::unset(key).await,
         },
-        Command::Serve => serve::run().await,
+        Command::Serve(args) => serve::run(args).await,
     }
 }
 
@@ -717,6 +728,16 @@ mod tests {
             Ok(())
         );
         assert_eq!(parse(&["--storage", "plaintext"]), Ok(()));
+    }
+
+    #[test]
+    fn serve_key_flags_conflict() {
+        let result = Cli::try_parse_from(["nirvana", "serve", "--key", "--rotate-key"]);
+
+        assert_eq!(
+            result.map(|_| ()).map_err(|e| e.kind()),
+            Err(clap::error::ErrorKind::ArgumentConflict)
+        );
     }
 
     #[test]

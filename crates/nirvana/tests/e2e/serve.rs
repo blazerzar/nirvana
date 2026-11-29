@@ -26,3 +26,19 @@ async fn serves_web_and_api() {
         "{info}"
     );
 }
+
+#[test]
+#[ignore]
+fn prints_and_rotates_key() {
+    let nirvana = Nirvana::new();
+    let is_key = |key: &str| key.len() == 64 && key.bytes().all(|byte| byte.is_ascii_hexdigit());
+
+    let key = nirvana.run(&["serve", "--key"]);
+    assert!(is_key(key.trim()), "{key}");
+    assert_eq!(nirvana.run(&["serve", "--key"]), key);
+
+    let rotated = nirvana.run(&["serve", "--rotate-key"]);
+    assert!(is_key(rotated.trim()), "{rotated}");
+    assert_ne!(rotated, key);
+    assert_eq!(nirvana.run(&["serve", "--key"]), rotated);
+}

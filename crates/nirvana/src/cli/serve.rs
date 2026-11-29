@@ -4,12 +4,24 @@ use std::sync::Arc;
 use anyhow::anyhow;
 use console::{Term, style};
 use nirvana_core::Nirvana;
+use secrecy::ExposeSecret;
 use tracing::error;
 
+use crate::cli::ServeArgs;
 use crate::web;
 
-pub(crate) async fn run() -> anyhow::Result<()> {
+pub(crate) async fn run(args: ServeArgs) -> anyhow::Result<()> {
     let nirvana = Nirvana::new().await?;
+    if args.key || args.rotate_key {
+        let key = if args.rotate_key {
+            nirvana.rotate_web_key().await?
+        } else {
+            nirvana.web_key().await?
+        };
+        Term::stdout().write_line(key.expose_secret())?;
+        return Ok(());
+    }
+
     let port = nirvana.port().await?;
     let listener = web::bind(port).await.map_err(|e| match e.kind() {
         ErrorKind::AddrInUse => {

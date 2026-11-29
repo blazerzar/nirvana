@@ -319,7 +319,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       (implementation guide §3 #10).
 - [x] Axum server bound to 127.0.0.1, Host and Origin checks, never return tokens.
 - [x] Default port 5167, configurable.
-- [ ] Core: web key in `web.key` in the data dir (`0600`), created when
+- [x] Core: web key in `web.key` in the data dir (`0600`), created when
       missing, and `nirvana serve --key` and `--rotate-key` (implementation
       guide §3 #36).
 - [ ] Require the web key on `/api`, GUI and `nirvana serve` open the web

@@ -5,7 +5,7 @@ use axum::routing::get;
 use crate::tokens::tokens_css;
 
 /// Path, content type and contents of each embedded file.
-const FILES: [(&str, &str, &[u8]); 14] = [
+const FILES: [(&str, &str, &[u8]); 16] = [
     (
         "/app.css",
         "text/css",
@@ -30,6 +30,16 @@ const FILES: [(&str, &str, &[u8]); 14] = [
         "/forms/profile.js",
         "text/javascript",
         include_bytes!("../../assets/web/forms/profile.js"),
+    ),
+    (
+        "/profiles.css",
+        "text/css",
+        include_bytes!("../../assets/web/profiles.css"),
+    ),
+    (
+        "/profiles.js",
+        "text/javascript",
+        include_bytes!("../../assets/web/profiles.js"),
     ),
     (
         "/setup.css",

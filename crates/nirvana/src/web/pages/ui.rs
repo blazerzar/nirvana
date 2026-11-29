@@ -10,6 +10,17 @@ pub(super) fn KeyNotice() -> impl IntoView {
     }
 }
 
+/// The title of a page with its description.
+#[component]
+pub(super) fn PageHead(title: &'static str, sub: &'static str) -> impl IntoView {
+    view! {
+        <div class="page-head">
+            <h1 class="page-title">{title}</h1>
+            <p class="page-sub">{sub}</p>
+        </div>
+    }
+}
+
 /// A card with a title, a subtitle, a body and a footer of actions.
 #[component]
 pub(super) fn Modal(

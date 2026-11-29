@@ -25,7 +25,12 @@ pub(super) fn Setup(keyring: bool) -> impl IntoView {
                 <img src="/logo.svg" width="32" height="32" alt="" />
                 <h1 class="setup-title">"Set up Nirvana"</h1>
             </div>
-            <p class="field-error" x-cloak x-show="error" x-text="error"></p>
+            <p
+                class="field-error"
+                x-cloak
+                x-show="error && !$store.auth.missing"
+                x-text="error"
+            ></p>
             <Steps />
             <ProfileStep />
             <ConnectStep keyring />
@@ -71,7 +76,7 @@ fn ProfileStep() -> impl IntoView {
         >
             <Modal
                 title="create a profile"
-                sub="a profile keeps its own logs, connections and settings. you can add more later."
+                sub="a profile keeps its own slots, connections and settings. you can add more later."
                 footer=view! {
                     <Button label="create profile" primary=true submit=true disabled="!valid || busy" />
                 }

@@ -1,4 +1,5 @@
 mod connection;
+mod profiles;
 mod setup;
 mod shell;
 mod ui;
@@ -10,6 +11,8 @@ use axum::response::Html;
 use leptos::prelude::*;
 use nirvana_core::Nirvana;
 
+use crate::web::PROFILES;
+use crate::web::pages::profiles::Profiles;
 use crate::web::pages::setup::Setup;
 use crate::web::pages::shell::Shell;
 
@@ -50,6 +53,19 @@ fn page(
 
 pub(super) async fn home() -> Html<String> {
     page("Nirvana", &[], &[], view! { <Shell /> })
+}
+
+pub(super) async fn profiles() -> Html<String> {
+    page(
+        "Profiles",
+        &["/profiles.css"],
+        &["/profiles.js"],
+        view! {
+            <Shell current=PROFILES>
+                <Profiles />
+            </Shell>
+        },
+    )
 }
 
 pub(super) async fn setup(State(nirvana): State<Arc<Nirvana>>) -> Html<String> {

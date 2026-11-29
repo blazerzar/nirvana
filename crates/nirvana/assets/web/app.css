@@ -102,7 +102,24 @@ body {
   padding: var(--space-100) var(--space-150);
   border-radius: var(--radius-md);
   color: var(--text-secondary);
+  text-decoration: none;
   white-space: nowrap;
+}
+
+.nav-item[href]:hover {
+  background: var(--fill-hover);
+  color: var(--text-primary);
+}
+
+.nav-item[href]:active {
+  background: var(--fill-pressed);
+}
+
+.nav-item.active,
+.nav-item.active:hover {
+  background: var(--fill-accent-subtle);
+  color: var(--text-accent);
+  font-weight: var(--weight-semibold);
 }
 
 .content {
@@ -119,6 +136,30 @@ body {
 .notice {
   margin: 0 0 var(--space-300);
   color: var(--text-secondary);
+}
+
+.page-head {
+  margin-bottom: var(--space-250);
+}
+
+.page-title {
+  margin: 0;
+  font-family: "Inter", sans-serif;
+  font-size: var(--font-size-xl3);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--tracking-heading);
+}
+
+.page-sub {
+  margin: var(--space-050) 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+.page-error {
+  margin: 0 0 var(--space-200);
+  color: var(--status-danger);
 }
 
 .modal {

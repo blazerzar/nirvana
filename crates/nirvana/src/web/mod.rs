@@ -35,6 +35,12 @@ pub(crate) fn url(port: u16) -> String {
 /// The path of the home page.
 pub(crate) const HOME: &str = "/";
 
+/// The path of the profiles page.
+pub(crate) const PROFILES: &str = "/profiles";
+
+/// The route of the profiles page with a profile.
+const PROFILE: &str = "/profiles/{name}";
+
 /// The path of the setup wizard.
 pub(crate) const SETUP: &str = "/setup";
 
@@ -77,6 +83,8 @@ fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
     Router::new()
         .nest("/api", api::router())
         .merge(assets::router())
+        .route(PROFILES, get(pages::profiles))
+        .route(PROFILE, get(pages::profiles))
         .route(SETUP, get(pages::setup))
         .fallback(get(pages::home))
         .layer(middleware::from_fn_with_state(
@@ -228,11 +236,15 @@ mod tests {
             "/",
             "/anything",
             "/setup",
+            "/profiles",
+            "/profiles/work",
             "/app.css",
             "/tokens.css",
             "/api.js",
             "/forms/connection.js",
             "/forms/profile.js",
+            "/profiles.css",
+            "/profiles.js",
             "/setup.css",
             "/setup.js",
         ] {
@@ -266,9 +278,38 @@ mod tests {
             assert!(html.starts_with("<!DOCTYPE html>"), "{html}");
             assert!(html.contains(r#"class="sidebar""#), "{html}");
             assert!(
+                html.contains(r#"<a href="/profiles" class="nav-item">"#),
+                "{html}"
+            );
+            assert!(
                 html.contains(r#"<script type="module" src="/app.js"></script>"#),
                 "{html}"
             );
+            assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
+        }
+    }
+
+    #[tokio::test]
+    async fn renders_profiles_in_shell() {
+        for path in [PROFILES, "/profiles/work"] {
+            let response = get(HOST_VALUE, path).await;
+
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            let html = body(response).await;
+            assert!(html.contains(r#"class="sidebar""#), "{html}");
+            assert!(
+                html.contains(r#"<a href="/profiles" class="nav-item active">"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"<script type="module" src="/profiles.js"></script>"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"<link rel="stylesheet" href="/profiles.css">"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-data="profiles""#), "{html}");
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
         }
     }

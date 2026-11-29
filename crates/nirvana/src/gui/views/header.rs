@@ -12,6 +12,7 @@ use crate::gui::design_system::font::INTER_BOLD;
 use crate::gui::design_system::{Tokens, radius, tokens};
 use crate::gui::state::profile::{Health, Profile, ProfileState};
 use crate::gui::state::{info, settings};
+use crate::web;
 
 static LOGO: LazyLock<svg::Handle> =
     LazyLock::new(|| svg::Handle::from_memory(include_bytes!("../../../assets/logo.svg")));
@@ -57,7 +58,7 @@ pub(in crate::gui) fn header<'a>(
     });
     let open_web = Button::new("open web ↗").size(ButtonSize::Sm).key("o");
     let open_web = if settings.is_web_available() {
-        open_web.on_press(Message::Settings(settings::Message::OpenWeb))
+        open_web.on_press(Message::Settings(settings::Message::OpenWeb(web::HOME)))
     } else {
         open_web
     };

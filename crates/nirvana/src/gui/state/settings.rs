@@ -51,7 +51,8 @@ pub(in crate::gui) enum Message {
     ServerStarted(Result<(u16, SecretString), Arc<io::Error>>),
     PortInput(String),
     PortSaved(u16),
-    OpenWeb,
+    /// Opens the page at the path on nirvana web.
+    OpenWeb(&'static str),
     /// The error and the settings that are still saved.
     SaveFailed(Arc<NirvanaError>, Option<DesktopSettings>),
     Failed(Failure),
@@ -167,13 +168,13 @@ impl State {
         matches!(self.server_status, ServerStatus::Running(..))
     }
 
-    /// Opens nirvana web with the web key in the browser while the server is
-    /// running, through the redirect page.
-    fn open_web(&self, nirvana: Arc<Nirvana>) -> Task<Message> {
+    /// Opens `path` on nirvana web with the web key in the browser while the
+    /// server is running, through the redirect page.
+    fn open_web(&self, nirvana: Arc<Nirvana>, path: &str) -> Task<Message> {
         let ServerStatus::Running(port, key) = &self.server_status else {
             return Task::none();
         };
-        let url = SecretString::from(web::keyed_url(*port, key));
+        let url = SecretString::from(web::keyed_url(*port, path, key));
         Task::future(async move {
             let path = match nirvana.write_web_redirect(&url).await {
                 Ok(path) => path,
@@ -275,7 +276,7 @@ impl State {
                 self.port_input = input;
                 return self.save_port_input(nirvana);
             }
-            Message::OpenWeb => return self.open_web(nirvana.clone()),
+            Message::OpenWeb(path) => return self.open_web(nirvana.clone(), path),
             _ => {}
         }
         let Some(settings) = &mut self.settings else {
@@ -310,7 +311,7 @@ impl State {
             Message::ServerEnabled(_)
             | Message::ServerStarted(_)
             | Message::PortInput(_)
-            | Message::OpenWeb
+            | Message::OpenWeb(_)
             | Message::Failed(_) => {}
             Message::SaveFailed(e, saved) => {
                 error!("{}", chain(e.as_ref()));

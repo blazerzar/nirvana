@@ -1,5 +1,6 @@
 use leptos::prelude::*;
 
+use crate::web::HOME;
 use crate::web::pages::connection::{ConnectionFields, ConnectionTest, storages};
 use crate::web::pages::ui::{Button, Field, Input, KeyNotice, Modal};
 
@@ -24,6 +25,7 @@ pub(super) fn Setup(keyring: bool) -> impl IntoView {
                 <img src="/logo.svg" width="32" height="32" alt="" />
                 <h1 class="setup-title">"Set up Nirvana"</h1>
             </div>
+            <p class="field-error" x-cloak x-show="error" x-text="error"></p>
             <Steps />
             <ProfileStep />
             <ConnectStep keyring />
@@ -35,7 +37,7 @@ pub(super) fn Setup(keyring: bool) -> impl IntoView {
 #[component]
 fn Steps() -> impl IntoView {
     view! {
-        <ol class="steps">
+        <ol class="steps" x-cloak x-show="step !== null">
             {STEPS
                 .iter()
                 .enumerate()
@@ -62,6 +64,7 @@ fn Steps() -> impl IntoView {
 fn ProfileStep() -> impl IntoView {
     view! {
         <form
+            x-cloak
             x-show="step === 0"
             x-data="profileForm({ switch: true })"
             x-on:submit.prevent="submit"
@@ -120,7 +123,7 @@ fn DoneStep() -> impl IntoView {
                 sub="the desktop app picked up the new profile."
                 footer=view! {
                     <Button label="add another connection" click="step = 1" />
-                    <a class="button primary" href="/">
+                    <a class="button primary" href=HOME>
                         "open timesheet"
                     </a>
                 }
@@ -136,7 +139,11 @@ fn DoneStep() -> impl IntoView {
                             <span class="check">"✓"</span>
                             "connection "
                             <b x-text="connection.name"></b>
-                            <span class="badge" x-text="`connected · ${connection.ms} ms`"></span>
+                            <span
+                                class="badge"
+                                x-show="connection.ms !== undefined"
+                                x-text="`connected · ${connection.ms} ms`"
+                            ></span>
                         </li>
                     </template>
                 </ul>

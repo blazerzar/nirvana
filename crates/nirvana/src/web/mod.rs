@@ -32,10 +32,16 @@ pub(crate) fn url(port: u16) -> String {
     format!("http://{}", host(port))
 }
 
-/// Returns the URL of nirvana web on `port` with the web `key`, which the
-/// page keeps and sends to the API.
-pub(crate) fn keyed_url(port: u16, key: &SecretString) -> String {
-    format!("{}/#key={}", url(port), key.expose_secret())
+/// The path of the home page.
+pub(crate) const HOME: &str = "/";
+
+/// The path of the setup wizard.
+pub(crate) const SETUP: &str = "/setup";
+
+/// Returns the URL of `path` on nirvana web on `port` with the web `key`,
+/// which the page keeps and sends to the API.
+pub(crate) fn keyed_url(port: u16, path: &str, key: &SecretString) -> String {
+    format!("{}{path}#key={}", url(port), key.expose_secret())
 }
 
 /// Binds `127.0.0.1:port`.
@@ -71,7 +77,7 @@ fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
     Router::new()
         .nest("/api", api::router())
         .merge(assets::router())
-        .route("/setup", get(pages::setup))
+        .route(SETUP, get(pages::setup))
         .fallback(get(pages::home))
         .layer(middleware::from_fn_with_state(
             Arc::new(Guard::new(port, key)),
@@ -137,6 +143,20 @@ mod tests {
     async fn body(response: Response) -> String {
         let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         String::from_utf8(bytes.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn keyed_url_opens_path_with_key() {
+        let key = SecretString::from(KEY);
+
+        assert_eq!(
+            keyed_url(PORT, HOME, &key),
+            "http://127.0.0.1:5167/#key=test-key"
+        );
+        assert_eq!(
+            keyed_url(PORT, SETUP, &key),
+            "http://127.0.0.1:5167/setup#key=test-key"
+        );
     }
 
     #[tokio::test]
@@ -278,6 +298,10 @@ mod tests {
             "{html}"
         );
         assert!(html.contains(r#"x-show="step === 2""#), "{html}");
+        assert!(
+            html.contains(r#"<ol x-cloak x-show="step !== null" class="steps">"#),
+            "{html}"
+        );
         assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
     }
 

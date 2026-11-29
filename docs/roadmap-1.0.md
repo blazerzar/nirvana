@@ -386,9 +386,13 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Setup: profile step, shared form components, a script and stylesheet
       per page.
 - [x] Setup: connect and done steps.
-- [ ] Redirect to setup when there is no profile, sidebar nav links.
-- [ ] Profiles page and new profile modal.
+- [x] Desktop setup opens web setup at its current step, setup redirects to
+      home when the active profile has connections.
+- [ ] Redirect to setup when there is no profile or connection.
+- [ ] Profiles page, sidebar nav links and new profile modal.
+- [ ] List connections of any profile.
 - [ ] Connections on the profiles page: list, test, settings, add, remove.
+      Connections of other profiles are read only.
 - [ ] Connection tokens on the profiles page: update and move.
 - [ ] Start building screens: week, month, edit drawer, settings.
 - [ ] Responsive layouts (below 1200 px and 720 px).

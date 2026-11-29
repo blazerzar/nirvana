@@ -19,6 +19,7 @@ use super::state::{
 };
 use super::windows::{Window, Windows};
 use super::{changes, shortcuts, views};
+use crate::web;
 
 const RESTORE_CHECK_INTERVAL: Duration = Duration::from_millis(50);
 const RESTORE_CHECKS: u8 = 20;
@@ -346,10 +347,12 @@ impl Gui {
                     Shortcut::Escape if self.screen != Screen::Main => self.show(Screen::Main),
                     Shortcut::Escape => return self.update(Message::Start(start::Message::Cancel)),
                     Shortcut::OpenWeb => {
-                        return self.update(Message::Settings(settings::Message::OpenWeb));
+                        return self
+                            .update(Message::Settings(settings::Message::OpenWeb(web::HOME)));
                     }
                     Shortcut::Return if main_shown && self.is_in_setup() => {
-                        return self.update(Message::Settings(settings::Message::OpenWeb));
+                        return self
+                            .update(Message::Settings(settings::Message::OpenWeb(web::SETUP)));
                     }
                     Shortcut::ToggleScreen(screen) => {
                         return self.update(Message::ToggleScreen(screen));

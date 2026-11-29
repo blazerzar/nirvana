@@ -35,7 +35,7 @@ pub(crate) async fn run(args: ServeArgs) -> anyhow::Result<()> {
         "{} nirvana web at {}",
         style("Serving").green(),
         style(if args.with_key {
-            web::keyed_url(port, &key)
+            web::keyed_url(port, web::HOME, &key)
         } else {
             web::url(port)
         })

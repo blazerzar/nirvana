@@ -10,6 +10,7 @@ use crate::gui::design_system::typography::{
 };
 use crate::gui::design_system::{space, tokens};
 use crate::gui::state::settings;
+use crate::web;
 
 pub(super) fn setup<'a>(
     available_width: f32,
@@ -88,7 +89,7 @@ fn welcome<'a>(web_available: bool) -> Element<'a, Message> {
     .max_width(440);
     let open_web = Button::new("open nirvana web ↗").key(RETURN_KEY);
     let open_web = if web_available {
-        open_web.on_press(Message::Settings(settings::Message::OpenWeb))
+        open_web.on_press(Message::Settings(settings::Message::OpenWeb(web::SETUP)))
     } else {
         open_web
     };

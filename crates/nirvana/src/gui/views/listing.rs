@@ -15,6 +15,7 @@ use crate::gui::design_system::{space as spacing, tokens};
 use crate::gui::state::listing::{self, Day, Scope, View, group_by_ticket};
 use crate::gui::state::{settings, tracking};
 use crate::time::{format_duration, local_date, time_of_day};
+use crate::web;
 
 const MIN_WIDTH: f32 = 400.0;
 const WINDOW_SHARE: f32 = MIN_WIDTH / MAIN_WINDOW_SIZE.width;
@@ -126,7 +127,7 @@ fn footer<'a>(
             } else {
                 "nirvana web"
             }),
-            web_available.then_some(Message::Settings(settings::Message::OpenWeb)),
+            web_available.then_some(Message::Settings(settings::Message::OpenWeb(web::HOME))),
         ),
     ]
     .spacing(spacing::S075);

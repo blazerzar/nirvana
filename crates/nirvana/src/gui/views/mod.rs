@@ -30,6 +30,7 @@ use crate::gui::design_system::typography::{BODY, HEADING_SCREEN};
 use crate::gui::design_system::{space, tokens};
 use crate::gui::state;
 use crate::gui::state::toast::{self, Toast};
+use crate::web;
 
 const DONE_BAR_HEIGHT: f32 = 52.0;
 
@@ -77,7 +78,9 @@ fn done_bar<'a>(note: &'a str, screen: Screen, web_available: bool) -> Element<'
             } else {
                 "nirvana web"
             }),
-            web_available.then_some(Message::Settings(state::settings::Message::OpenWeb)),
+            web_available.then_some(Message::Settings(state::settings::Message::OpenWeb(
+                web::HOME
+            ))),
         ),
     ]
     .spacing(space::S075);

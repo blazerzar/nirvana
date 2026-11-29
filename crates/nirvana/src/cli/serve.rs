@@ -30,13 +30,19 @@ pub(crate) async fn run(args: ServeArgs) -> anyhow::Result<()> {
         _ => anyhow::Error::new(e).context(format!("could not listen on port {port}")),
     })?;
 
+    let key = nirvana.web_key().await?;
     Term::stdout().write_line(&format!(
         "{} nirvana web at {}",
         style("Serving").green(),
-        style(web::url(port)).bold(),
+        style(if args.with_key {
+            web::keyed_url(port, &key)
+        } else {
+            web::url(port)
+        })
+        .bold(),
     ))?;
 
-    web::run(listener, Arc::new(nirvana), async {
+    web::run(listener, Arc::new(nirvana), key, async {
         if let Err(e) = tokio::signal::ctrl_c().await {
             error!("could not listen for ctrl-c: {e}");
         }

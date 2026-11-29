@@ -6,9 +6,19 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**/*.css"]
+    "includes": ["**/*.css", "**/*.js", "!**/vendor"]
   },
   "formatter": {
     "useEditorconfig": true
+  },
+  "javascript": {
+    "globals": ["Alpine"]
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noUndeclaredVariables": "error"
+      }
+    }
   }
 }

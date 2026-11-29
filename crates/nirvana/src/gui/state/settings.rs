@@ -4,6 +4,7 @@ use std::{fmt, io};
 
 use iced::Task;
 use nirvana_core::{DesktopSettings, IdleConfig, IdleMethod, Nirvana, NirvanaError, Theme};
+use secrecy::SecretString;
 use tokio::sync::oneshot;
 use tracing::error;
 
@@ -30,8 +31,8 @@ pub(in crate::gui) struct State {
 #[derive(Default)]
 pub(in crate::gui) enum ServerStatus {
     Starting,
-    /// Running on the port.
-    Running(u16),
+    /// Running on the port with the web key it started with.
+    Running(u16, SecretString),
     #[default]
     Off,
     Failed(String),
@@ -45,8 +46,8 @@ pub(in crate::gui) enum Message {
     IdleAfter(IdleAfter),
     IdleMethod(IdleMethod),
     ServerEnabled(bool),
-    /// The port the server listens on, or why it couldn't start.
-    ServerStarted(Result<u16, Arc<io::Error>>),
+    /// The port the server listens on and its web key, or why it couldn't start.
+    ServerStarted(Result<(u16, SecretString), Arc<io::Error>>),
     PortInput(String),
     PortSaved(u16),
     OpenWeb,
@@ -158,28 +159,30 @@ impl State {
     }
 
     pub(in crate::gui) fn is_web_available(&self) -> bool {
-        matches!(self.server_status, ServerStatus::Running(_))
+        matches!(self.server_status, ServerStatus::Running(..))
     }
 
-    /// Opens nirvana web in the browser while the server is running.
-    fn open_web(&self) -> Task<Message> {
-        let ServerStatus::Running(port) = self.server_status else {
+    /// Opens nirvana web with the web key in the browser while the server is
+    /// running, through the redirect page.
+    fn open_web(&self, nirvana: Arc<Nirvana>) -> Task<Message> {
+        let ServerStatus::Running(port, key) = &self.server_status else {
             return Task::none();
         };
-        let url = web::url(port);
+        let url = SecretString::from(web::keyed_url(*port, key));
         Task::future(async move {
-            let failure = match tokio::task::spawn_blocking(move || opener::open(&url)).await {
-                Ok(Ok(())) => return None,
-                Ok(Err(e)) => {
-                    error!("cannot open nirvana web: {}", chain(&e));
-                    Failure::from_error(OPEN_WEB_FAILED, &e)
-                }
+            let path = match nirvana.write_web_redirect(&url).await {
+                Ok(path) => path,
                 Err(e) => {
-                    error!("cannot open nirvana web: {e}");
-                    Failure::new(OPEN_WEB_FAILED, None)
+                    error!("cannot write the nirvana web redirect: {}", chain(&e));
+                    return Some(Message::Failed(Failure::new(OPEN_WEB_FAILED, None)));
                 }
             };
-            Some(Message::Failed(failure))
+            match tokio::task::spawn_blocking(move || opener::open(&path)).await {
+                Ok(Ok(())) => return None,
+                Ok(Err(_)) => error!("cannot open nirvana web"),
+                Err(e) => error!("cannot open nirvana web: {e}"),
+            }
+            Some(Message::Failed(Failure::new(OPEN_WEB_FAILED, None)))
         })
         .and_then(Task::done)
     }
@@ -204,19 +207,24 @@ impl State {
         self.server_status = ServerStatus::Starting;
         Task::perform(
             async move {
-                let (listener, ()) =
-                    tokio::join!(web::bind(port), tokio::time::sleep(MIN_STARTING));
+                let (listener, key, ()) = tokio::join!(
+                    web::bind(port),
+                    nirvana.web_key(),
+                    tokio::time::sleep(MIN_STARTING)
+                );
                 let listener = listener?;
+                let key = key.map_err(|e| io::Error::other(chain(&e)))?;
                 let port = listener.local_addr()?.port();
+                let server_key = key.clone();
                 tokio::spawn(async move {
                     let shutdown = async {
                         _ = stopped.await;
                     };
-                    if let Err(e) = web::run(listener, nirvana, shutdown).await {
+                    if let Err(e) = web::run(listener, nirvana, server_key, shutdown).await {
                         error!("web server failed: {e}");
                     }
                 });
-                Ok(port)
+                Ok((port, key))
             },
             |started| Message::ServerStarted(started.map_err(Arc::new)),
         )
@@ -246,7 +254,7 @@ impl State {
             Message::ServerStarted(started) => {
                 if self.server.is_some() {
                     self.server_status = match started {
-                        Ok(port) => ServerStatus::Running(port),
+                        Ok((port, key)) => ServerStatus::Running(port, key),
                         Err(e) => {
                             error!("couldn't start the web server: {e}");
                             ServerStatus::Failed(e.to_string())
@@ -262,7 +270,7 @@ impl State {
                 self.port_input = input;
                 return self.save_port_input(nirvana);
             }
-            Message::OpenWeb => return self.open_web(),
+            Message::OpenWeb => return self.open_web(nirvana.clone()),
             _ => {}
         }
         let Some(settings) = &mut self.settings else {
@@ -439,19 +447,25 @@ mod tests {
         }
     }
 
+    fn key() -> SecretString {
+        SecretString::from("key")
+    }
+
     #[tokio::test]
     async fn saved_port_keeps_a_running_server() {
         let dir = tempfile::tempdir().unwrap();
         let nirvana = Arc::new(Nirvana::open_in(dir.path()).await.unwrap());
         let mut state = on_any_port(&nirvana).await;
         let nirvana = Some(Ok(nirvana));
+
         _ = state.update(Message::ServerEnabled(true), nirvana.as_ref());
-
-        _ = state.update(Message::ServerStarted(Ok(5167)), nirvana.as_ref());
-
+        _ = state.update(Message::ServerStarted(Ok((5167, key()))), nirvana.as_ref());
         _ = state.update(Message::PortSaved(8080), nirvana.as_ref());
 
-        assert!(matches!(state.server_status(), ServerStatus::Running(5167)));
+        assert!(matches!(
+            state.server_status(),
+            ServerStatus::Running(5167, _)
+        ));
         assert_eq!(state.settings.unwrap().port, 8080);
     }
 
@@ -464,9 +478,10 @@ mod tests {
 
         _ = state.update(Message::ServerEnabled(true), nirvana.as_ref());
         assert!(matches!(state.server_status(), ServerStatus::Starting));
-        _ = state.update(Message::ServerStarted(Ok(5167)), nirvana.as_ref());
+
+        _ = state.update(Message::ServerStarted(Ok((5167, key()))), nirvana.as_ref());
         assert!(state.is_server_enabled());
-        assert!(matches!(state.server_status(), ServerStatus::Running(_)));
+        assert!(matches!(state.server_status(), ServerStatus::Running(..)));
 
         _ = state.update(Message::ServerEnabled(false), nirvana.as_ref());
         let refused = Arc::new(io::Error::from(io::ErrorKind::AddrInUse));

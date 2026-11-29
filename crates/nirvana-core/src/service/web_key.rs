@@ -1,12 +1,13 @@
 //! The key nirvana web and the API require.
 //!
 //! The key file is readable only by the user, so the key keeps other OS
-//! users out of the API.
+//! users out of the API. The redirect page that opens nirvana web with the
+//! key is readable only by the user too.
 
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use secrecy::SecretString;
+use secrecy::{ExposeSecret, SecretString};
 use tokio::fs::{self, OpenOptions};
 use tokio::io::AsyncWriteExt;
 use tracing::{debug, warn};
@@ -48,14 +49,37 @@ impl Nirvana {
     pub async fn rotate_web_key(&self) -> Result<SecretString, NirvanaError> {
         let path = &self.paths.web_key_file;
         let key = generate();
-        let temp = write_temp(path, &key).await?;
-        if let Err(e) = fs::rename(&temp, path).await {
-            let _ = fs::remove_file(&temp).await;
-            return Err(e.into());
-        }
+        replace(path, &key).await?;
         debug!(path = %path.display(), "web key rotated");
         Ok(key.into())
     }
+
+    /// Writes a page that redirects to `url`, readable only by the user, and
+    /// returns its path. Opening the page instead of `url` keeps the web key
+    /// out of process arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the page cannot be written.
+    pub async fn write_web_redirect(&self, url: &SecretString) -> Result<PathBuf, NirvanaError> {
+        let path = &self.paths.web_redirect_file;
+        let page = format!(
+            r#"<!DOCTYPE html><meta http-equiv="refresh" content="0;url={}">"#,
+            url.expose_secret()
+        );
+        replace(path, &page).await?;
+        Ok(path.clone())
+    }
+}
+
+/// Replaces `path` with a file holding `contents`, readable only by the user.
+async fn replace(path: &Path, contents: &str) -> io::Result<()> {
+    let temp = write_temp(path, contents).await?;
+    if let Err(e) = fs::rename(&temp, path).await {
+        let _ = fs::remove_file(&temp).await;
+        return Err(e);
+    }
+    Ok(())
 }
 
 /// Reads the key file, `None` when it holds an invalid key.
@@ -85,8 +109,8 @@ async fn create(path: &Path) -> io::Result<Option<SecretString>> {
     }
 }
 
-/// Writes `key` to a new file next to `path`, readable only by the user.
-async fn write_temp(path: &Path, key: &str) -> io::Result<PathBuf> {
+/// Writes `contents` to a new file next to `path`, readable only by the user.
+async fn write_temp(path: &Path, contents: &str) -> io::Result<PathBuf> {
     let mut temp = path.as_os_str().to_owned();
     temp.push(format!(".{:08x}.tmp", rand::random::<u32>()));
     let temp = PathBuf::from(temp);
@@ -97,7 +121,7 @@ async fn write_temp(path: &Path, key: &str) -> io::Result<PathBuf> {
     options.mode(0o600);
     let mut file = options.open(&temp).await?;
     let written = async {
-        file.write_all(key.as_bytes()).await?;
+        file.write_all(contents.as_bytes()).await?;
         file.sync_all().await
     };
     if let Err(e) = written.await {
@@ -117,8 +141,6 @@ fn generate() -> String {
 #[cfg(test)]
 mod tests {
     use std::fs;
-
-    use secrecy::ExposeSecret;
 
     use super::*;
 
@@ -219,6 +241,50 @@ mod tests {
         let read = nirvana.web_key().await.unwrap();
 
         assert_eq!(read.expose_secret(), key);
+    }
+
+    #[tokio::test]
+    async fn write_web_redirect_writes_page_to_url() {
+        let dir = tempfile::tempdir().unwrap();
+        let nirvana = open(dir.path()).await;
+
+        let path = nirvana
+            .write_web_redirect(&SecretString::from("http://127.0.0.1:5167/#key=first"))
+            .await
+            .unwrap();
+        assert_eq!(path, dir.path().join("web.html"));
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            r#"<!DOCTYPE html><meta http-equiv="refresh" content="0;url=http://127.0.0.1:5167/#key=first">"#
+        );
+
+        nirvana
+            .write_web_redirect(&SecretString::from("http://127.0.0.1:5167/#key=second"))
+            .await
+            .unwrap();
+        assert!(
+            fs::read_to_string(&path).unwrap().contains("#key=second"),
+            "{path:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn web_redirect_is_readable_only_by_user() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = tempfile::tempdir().unwrap();
+        let nirvana = open(dir.path()).await;
+
+        let path = nirvana
+            .write_web_redirect(&SecretString::from("http://127.0.0.1:5167/#key=k"))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[cfg(unix)]

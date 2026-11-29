@@ -117,6 +117,9 @@ struct ServeArgs {
     /// exit
     #[arg(long)]
     rotate_key: bool,
+    /// Show the URL of nirvana web with the key
+    #[arg(long, conflicts_with_all = ["key", "rotate_key"])]
+    with_key: bool,
 }
 
 #[derive(Args, Debug)]
@@ -738,6 +741,19 @@ mod tests {
             result.map(|_| ()).map_err(|e| e.kind()),
             Err(clap::error::ErrorKind::ArgumentConflict)
         );
+    }
+
+    #[test]
+    fn serve_with_key_conflicts_with_key_flags() {
+        for flag in ["--key", "--rotate-key"] {
+            let result = Cli::try_parse_from(["nirvana", "serve", "--with-key", flag]);
+
+            assert_eq!(
+                result.map(|_| ()).map_err(|e| e.kind()),
+                Err(clap::error::ErrorKind::ArgumentConflict),
+                "{flag}"
+            );
+        }
     }
 
     #[test]

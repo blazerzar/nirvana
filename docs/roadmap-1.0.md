@@ -322,7 +322,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Core: web key in `web.key` in the data dir (`0600`), created when
       missing, and `nirvana serve --key` and `--rotate-key` (implementation
       guide §3 #36).
-- [ ] Require the web key on `/api`, GUI and `nirvana serve` open the web
+- [x] Require the web key on `/api`, GUI and `nirvana serve` open the web
       with `#key=`, pages keep it in `localStorage`.
 
 ## GUI

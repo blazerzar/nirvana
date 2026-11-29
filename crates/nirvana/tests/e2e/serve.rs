@@ -12,7 +12,15 @@ async fn serves_web_and_api() {
     let html = home.text().await.unwrap();
     assert!(html.contains("nirvana"), "{html}");
 
-    let info: serde_json::Value = reqwest::get(format!("{url}/api/info"))
+    let api = format!("{url}/api/info");
+    let rejected = reqwest::get(&api).await.unwrap();
+    assert_eq!(rejected.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+    let key = nirvana.run(&["serve", "--key"]);
+    let info: serde_json::Value = reqwest::Client::new()
+        .get(&api)
+        .bearer_auth(key.trim())
+        .send()
         .await
         .unwrap()
         .json()

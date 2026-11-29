@@ -68,7 +68,7 @@ pub(in crate::gui) fn settings_view<'a>(
     );
     let server_status = match settings.server_status() {
         ServerStatus::Starting => status(|tokens| tokens.text_tertiary, "starting"),
-        ServerStatus::Running(_) => status(|tokens| tokens.status_success, "running"),
+        ServerStatus::Running(..) => status(|tokens| tokens.status_success, "running"),
         ServerStatus::Off => caption("nirvana web is unavailable while off", true),
         ServerStatus::Failed(error) => status(|tokens| tokens.status_danger, error),
     };

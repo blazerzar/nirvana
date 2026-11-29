@@ -16,6 +16,7 @@ fn page(title: &'static str, body: impl IntoView + 'static) -> Html<String> {
                 <link rel="icon" href="/logo.svg" />
                 <link rel="stylesheet" href="/tokens.css" />
                 <link rel="stylesheet" href="/app.css" />
+                <script type="module" src="/app.js"></script>
                 <script defer src="/vendor/alpine.js"></script>
             </head>
             <body>{body}</body>

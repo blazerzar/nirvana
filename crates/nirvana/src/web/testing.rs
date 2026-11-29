@@ -2,9 +2,10 @@ use std::ops::{Deref, DerefMut};
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN};
 use axum::http::{Method, Request, StatusCode};
 use nirvana_core::{TestConnection, TestService};
+use secrecy::SecretString;
 use serde_json::Value;
 use tower::ServiceExt;
 
@@ -16,6 +17,8 @@ pub(super) struct TestServer {
     router: Router,
     service: TestService,
 }
+
+const KEY: &str = "test-key";
 
 impl Deref for TestServer {
     type Target = TestService;
@@ -44,7 +47,7 @@ impl TestServer {
 
     fn serve(service: TestService) -> Self {
         Self {
-            router: super::router(service.nirvana(), PORT),
+            router: super::router(service.nirvana(), PORT, SecretString::from(KEY)),
             service,
         }
     }
@@ -69,9 +72,9 @@ impl TestServer {
         self.send(Method::DELETE, path, None).await
     }
 
-    /// Sends a request with the allowed `Host`, with the allowed `Origin`
-    /// unless it is a `GET`, and with a JSON content type if it has a body.
-    /// An empty response body gives `Value::Null`.
+    /// Sends a request with the allowed `Host` and the web key, with the
+    /// allowed `Origin` unless it is a `GET`, and with a JSON content type if
+    /// it has a body. An empty response body gives `Value::Null`.
     pub(super) async fn send(
         &self,
         method: Method,
@@ -81,7 +84,8 @@ impl TestServer {
         let mut request = Request::builder()
             .method(&method)
             .uri(path)
-            .header(HOST, super::host(PORT));
+            .header(HOST, super::host(PORT))
+            .header(AUTHORIZATION, format!("Bearer {KEY}"));
         if method != Method::GET {
             request = request.header(ORIGIN, super::url(PORT));
         }

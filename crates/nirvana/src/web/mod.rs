@@ -14,6 +14,7 @@ use std::sync::Arc;
 use axum::routing::get;
 use axum::{Router, middleware};
 use nirvana_core::Nirvana;
+use secrecy::{ExposeSecret, SecretString};
 use tokio::net::TcpListener;
 use tracing::info;
 
@@ -31,6 +32,12 @@ pub(crate) fn url(port: u16) -> String {
     format!("http://{}", host(port))
 }
 
+/// Returns the URL of nirvana web on `port` with the web `key`, which the
+/// page keeps and sends to the API.
+pub(crate) fn keyed_url(port: u16, key: &SecretString) -> String {
+    format!("{}/#key={}", url(port), key.expose_secret())
+}
+
 /// Binds `127.0.0.1:port`.
 pub(crate) async fn bind(port: u16) -> io::Result<TcpListener> {
     TcpListener::bind((ADDRESS, port))
@@ -44,28 +51,29 @@ pub(crate) async fn bind(port: u16) -> io::Result<TcpListener> {
         })
 }
 
-/// Serves on `listener` until `shutdown` resolves.
+/// Serves on `listener` until `shutdown` resolves. `/api` requests need `key`.
 pub(crate) async fn run(
     listener: TcpListener,
     nirvana: Arc<Nirvana>,
+    key: SecretString,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> io::Result<()> {
     let port = listener.local_addr()?.port();
     info!(url = url(port), "web server started");
-    axum::serve(listener, router(nirvana, port))
+    axum::serve(listener, router(nirvana, port, key))
         .with_graceful_shutdown(shutdown)
         .await?;
     info!("web server stopped");
     Ok(())
 }
 
-fn router(nirvana: Arc<Nirvana>, port: u16) -> Router {
+fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
     Router::new()
         .nest("/api", api::router())
         .merge(assets::router())
         .fallback(get(pages::home))
         .layer(middleware::from_fn_with_state(
-            Arc::new(Guard::new(port)),
+            Arc::new(Guard::new(port, key)),
             guard::check,
         ))
         .with_state(nirvana)
@@ -74,7 +82,7 @@ fn router(nirvana: Arc<Nirvana>, port: u16) -> Router {
 #[cfg(test)]
 mod tests {
     use axum::body::{Body, to_bytes};
-    use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN};
+    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN};
     use axum::http::{Request, StatusCode};
     use axum::response::Response;
     use tower::ServiceExt;
@@ -84,11 +92,13 @@ mod tests {
     const PORT: u16 = 5167;
     const HOST_VALUE: &str = "127.0.0.1:5167";
     const ORIGIN_VALUE: &str = "http://127.0.0.1:5167";
+    const KEY: &str = "test-key";
+    const BEARER: &str = "Bearer test-key";
 
     async fn send(request: Request<Body>) -> Response {
         let dir = tempfile::tempdir().unwrap();
         let nirvana = Nirvana::open_in(dir.path()).await.unwrap();
-        router(Arc::new(nirvana), PORT)
+        router(Arc::new(nirvana), PORT, SecretString::from(KEY))
             .oneshot(request)
             .await
             .unwrap()
@@ -104,9 +114,18 @@ mod tests {
         .await
     }
 
+    async fn get_api(authorization: Option<&str>) -> Response {
+        let mut request = Request::get("/api/nope").header(HOST, HOST_VALUE);
+        if let Some(authorization) = authorization {
+            request = request.header(AUTHORIZATION, authorization);
+        }
+        send(request.body(Body::empty()).unwrap()).await
+    }
+
     async fn post(origin: Option<&str>, content_type: &str) -> Response {
         let mut request = Request::post("/api/nope")
             .header(HOST, HOST_VALUE)
+            .header(AUTHORIZATION, BEARER)
             .header(CONTENT_TYPE, content_type);
         if let Some(origin) = origin {
             request = request.header(ORIGIN, origin);
@@ -141,16 +160,53 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rejects_post_without_allowed_origin() {
+    async fn rejects_post_from_foreign_origin() {
         for origin in [
-            None,
-            Some("http://example.com"),
-            Some("http://localhost:5167"),
-            Some("http://127.0.0.1:8080"),
+            "http://example.com",
+            "http://localhost:5167",
+            "http://127.0.0.1:8080",
         ] {
-            let response = post(origin, "application/json").await;
+            let response = post(Some(origin), "application/json").await;
 
-            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{origin:?}");
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{origin}");
+        }
+    }
+
+    #[tokio::test]
+    async fn accepts_post_without_origin() {
+        let response = post(None, "application/json").await;
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn rejects_api_without_key() {
+        for authorization in [
+            None,
+            Some("Bearer wrong"),
+            Some(KEY),
+            Some("Basic test-key"),
+        ] {
+            let response = get_api(authorization).await;
+
+            assert_eq!(
+                response.status(),
+                StatusCode::UNAUTHORIZED,
+                "{authorization:?}"
+            );
+            assert_eq!(
+                body(response).await,
+                r#"{"error":"missing or wrong web key"}"#
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn serves_pages_and_assets_without_key() {
+        for path in ["/", "/anything", "/app.css", "/tokens.css"] {
+            let response = get(HOST_VALUE, path).await;
+
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
         }
     }
 
@@ -177,12 +233,17 @@ mod tests {
             let html = body(response).await;
             assert!(html.starts_with("<!DOCTYPE html>"), "{html}");
             assert!(html.contains(r#"class="sidebar""#), "{html}");
+            assert!(
+                html.contains(r#"<script type="module" src="/app.js"></script>"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
         }
     }
 
     #[tokio::test]
     async fn returns_json_404_for_unknown_api_path() {
-        let response = get(HOST_VALUE, "/api/nope").await;
+        let response = get_api(Some(BEARER)).await;
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(body(response).await, r#"{"error":"not found"}"#);

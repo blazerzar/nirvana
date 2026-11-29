@@ -4,9 +4,14 @@ use leptos::prelude::*;
 #[component]
 pub(super) fn Shell(#[prop(optional)] children: Option<Children>) -> impl IntoView {
     view! {
-        <div class="shell">
+       <div class="shell">
             <Sidebar />
-            <main class="content">{children.map(|children| children())}</main>
+            <main class="content">
+                <p class="notice" x-data x-cloak x-show="$store.auth.missing">
+                    "Open nirvana web from the app or with nirvana serve."
+                </p>
+                {children.map(|children| children())}
+            </main>
         </div>
     }
 }

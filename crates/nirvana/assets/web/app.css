@@ -111,3 +111,12 @@ body {
   padding: var(--space-300) var(--space-400);
   background: var(--bg-default);
 }
+
+[x-cloak] {
+  display: none;
+}
+
+.notice {
+  margin: 0 0 var(--space-300);
+  color: var(--text-secondary);
+}

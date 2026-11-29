@@ -1,5 +1,7 @@
 use leptos::prelude::*;
 
+use crate::web::pages::ui::KeyNotice;
+
 /// The sidebar and the content pane around a page.
 #[component]
 pub(super) fn Shell(#[prop(optional)] children: Option<Children>) -> impl IntoView {
@@ -7,9 +9,7 @@ pub(super) fn Shell(#[prop(optional)] children: Option<Children>) -> impl IntoVi
        <div class="shell">
             <Sidebar />
             <main class="content">
-                <p class="notice" x-data x-cloak x-show="$store.auth.missing">
-                    "Open nirvana web from the app or with nirvana serve."
-                </p>
+                <KeyNotice />
                 {children.map(|children| children())}
             </main>
         </div>

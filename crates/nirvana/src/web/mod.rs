@@ -71,6 +71,7 @@ fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
     Router::new()
         .nest("/api", api::router())
         .merge(assets::router())
+        .route("/setup", get(pages::setup))
         .fallback(get(pages::home))
         .layer(middleware::from_fn_with_state(
             Arc::new(Guard::new(port, key)),
@@ -203,7 +204,17 @@ mod tests {
 
     #[tokio::test]
     async fn serves_pages_and_assets_without_key() {
-        for path in ["/", "/anything", "/app.css", "/tokens.css"] {
+        for path in [
+            "/",
+            "/anything",
+            "/setup",
+            "/app.css",
+            "/tokens.css",
+            "/api.js",
+            "/forms/profile.js",
+            "/setup.css",
+            "/setup.js",
+        ] {
             let response = get(HOST_VALUE, path).await;
 
             assert_eq!(response.status(), StatusCode::OK, "{path}");
@@ -239,6 +250,29 @@ mod tests {
             );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
         }
+    }
+
+    #[tokio::test]
+    async fn renders_setup_without_sidebar() {
+        let response = get(HOST_VALUE, "/setup").await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let html = body(response).await;
+        assert!(!html.contains(r#"class="sidebar""#), "{html}");
+        assert!(
+            html.contains(r#"<script type="module" src="/setup.js"></script>"#),
+            "{html}"
+        );
+        assert!(
+            html.contains(r#"<link rel="stylesheet" href="/setup.css">"#),
+            "{html}"
+        );
+        assert!(html.contains(r#"x-data="setup""#), "{html}");
+        assert!(
+            html.contains(r#"x-data="profileForm({ switch: true })""#),
+            "{html}"
+        );
+        assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
     }
 
     #[tokio::test]

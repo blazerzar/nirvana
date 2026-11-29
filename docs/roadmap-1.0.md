@@ -381,8 +381,14 @@ thorough review to make sure we are not bringing any problems into the next stag
       in binary (implementation guide §3 #10).
 - [x] `nirvana serve` runs the web server headless.
 - [x] Make it possible to toggle it from the settings.
-- [ ] Start building screens: setup, week, month, edit drawer, profiles and
-      connections, add connection, new profile, settings.
+- [x] Setup: profile step, shared form components, a script and stylesheet
+      per page.
+- [ ] Setup: connect and done steps.
+- [ ] Redirect to setup when there is no profile, sidebar nav links.
+- [ ] Profiles page and new profile modal.
+- [ ] Connections on the profiles page: list, test, settings, add, remove.
+- [ ] Connection tokens on the profiles page: update and move.
+- [ ] Start building screens: week, month, edit drawer, settings.
 - [ ] Responsive layouts (below 1200 px and 720 px).
 - [ ] Separate profile settings from machine settings.
 - [ ] Add commands for reading and setting profile settings.

@@ -70,7 +70,7 @@ fn step<'a>(
 fn welcome<'a>(web_available: bool) -> Element<'a, Message> {
     let label = tracked_text(LABEL_CAPS, "WELCOME", tertiary);
     let heading = HEADING_PAGE
-        .text("Set up nirvana in the browser")
+        .text("Set up Nirvana in the browser")
         .style(|theme| text::Style {
             color: Some(tokens(theme).text_primary),
         });

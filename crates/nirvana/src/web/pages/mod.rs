@@ -1,12 +1,21 @@
+mod setup;
 mod shell;
+mod ui;
 
 use axum::response::Html;
 use leptos::prelude::*;
 
+use crate::web::pages::setup::Setup;
 use crate::web::pages::shell::Shell;
 
-/// Renders a full HTML document with `title` and `body`.
-fn page(title: &'static str, body: impl IntoView + 'static) -> Html<String> {
+/// Renders a full HTML document with `title`, the page's `styles`, module
+/// `scripts` and `body`.
+fn page(
+    title: &'static str,
+    styles: &'static [&'static str],
+    scripts: &'static [&'static str],
+    body: impl IntoView + 'static,
+) -> Html<String> {
     let html = view! {
         <html lang="en">
             <head>
@@ -16,7 +25,15 @@ fn page(title: &'static str, body: impl IntoView + 'static) -> Html<String> {
                 <link rel="icon" href="/logo.svg" />
                 <link rel="stylesheet" href="/tokens.css" />
                 <link rel="stylesheet" href="/app.css" />
+                {styles
+                    .iter()
+                    .map(|href| view! { <link rel="stylesheet" href=*href /> })
+                    .collect_view()}
                 <script type="module" src="/app.js"></script>
+                {scripts
+                    .iter()
+                    .map(|src| view! { <script type="module" src=*src></script> })
+                    .collect_view()}
                 <script defer src="/vendor/alpine.js"></script>
             </head>
             <body>{body}</body>
@@ -27,5 +44,14 @@ fn page(title: &'static str, body: impl IntoView + 'static) -> Html<String> {
 }
 
 pub(super) async fn home() -> Html<String> {
-    page("Nirvana", view! { <Shell /> })
+    page("Nirvana", &[], &[], view! { <Shell /> })
+}
+
+pub(super) async fn setup() -> Html<String> {
+    page(
+        "Set up Nirvana",
+        &["/setup.css"],
+        &["/setup.js"],
+        view! { <Setup /> },
+    )
 }

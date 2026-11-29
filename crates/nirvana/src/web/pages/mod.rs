@@ -1,9 +1,14 @@
+mod connection;
 mod setup;
 mod shell;
 mod ui;
 
+use std::sync::Arc;
+
+use axum::extract::State;
 use axum::response::Html;
 use leptos::prelude::*;
+use nirvana_core::Nirvana;
 
 use crate::web::pages::setup::Setup;
 use crate::web::pages::shell::Shell;
@@ -47,11 +52,12 @@ pub(super) async fn home() -> Html<String> {
     page("Nirvana", &[], &[], view! { <Shell /> })
 }
 
-pub(super) async fn setup() -> Html<String> {
+pub(super) async fn setup(State(nirvana): State<Arc<Nirvana>>) -> Html<String> {
+    let keyring = nirvana.keyring_status().await.is_ok();
     page(
         "Set up Nirvana",
         &["/setup.css"],
         &["/setup.js"],
-        view! { <Setup /> },
+        view! { <Setup keyring /> },
     )
 }

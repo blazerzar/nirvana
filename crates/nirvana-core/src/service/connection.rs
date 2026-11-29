@@ -11,14 +11,15 @@ use nirvana_entity::{
 };
 use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait,
+    ActiveModelTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, ModelTrait, NotSet,
     QueryFilter, QueryOrder, QuerySelect, QueryTrait, Set, SqlErr, TransactionTrait,
 };
 use secrecy::SecretString;
 use tracing::debug;
 
 use crate::domain::{
-    Connection, ConnectionData, ConnectionEdit, Kind, SecretStore, Settings, SettingsEdit,
+    Connection, ConnectionData, ConnectionEdit, JiraSettingsEdit, Kind, LinearSettingsEdit,
+    SecretStore, Settings, SettingsEdit,
 };
 use crate::errors::{DomainError, NirvanaError};
 use crate::integration::Integration;
@@ -42,7 +43,34 @@ impl Nirvana {
         &self,
         connection: ConnectionData,
     ) -> Result<Connection, NirvanaError> {
+        let settings = match connection.kind {
+            Kind::JiraCloud | Kind::JiraDc => SettingsEdit::Jira(JiraSettingsEdit::default()),
+            Kind::Linear => SettingsEdit::Linear(LinearSettingsEdit::default()),
+        };
+        self.add_connection_with_settings(connection, settings)
+            .await
+    }
+
+    /// Adds a connection like [`Nirvana::add_connection`], saved together
+    /// with `settings`. Settings that are `None` get their defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns the errors of [`Nirvana::add_connection`], or an error if the
+    /// settings do not match the kind of the connection.
+    pub async fn add_connection_with_settings(
+        &self,
+        connection: ConnectionData,
+        settings: SettingsEdit,
+    ) -> Result<Connection, NirvanaError> {
         connection.validate()?;
+        if !matches!(
+            (connection.kind, &settings),
+            (Kind::JiraCloud | Kind::JiraDc, SettingsEdit::Jira(_))
+                | (Kind::Linear, SettingsEdit::Linear(_))
+        ) {
+            return Err(DomainError::UnexpectedSettings(connection.kind).into());
+        }
         let ConnectionData {
             name,
             kind,
@@ -70,7 +98,7 @@ impl Nirvana {
             credential: Set(secret.clone()),
             ..Default::default()
         };
-        let added = insert_connection(&self.db, model, credential, kind)
+        let added = insert_connection(&self.db, model, credential, kind, settings)
             .await
             .map_err(|e| match e.sql_err() {
                 Some(SqlErr::UniqueConstraintViolation(_)) => {
@@ -409,25 +437,28 @@ async fn insert_connection(
     model: connection::ActiveModel,
     mut credential: credential::ActiveModel,
     kind: Kind,
+    settings: SettingsEdit,
 ) -> Result<Connection, DbErr> {
     let txn = db.begin().await?;
     let model = model.insert(&txn).await?;
     credential.connection_id = Set(model.id);
     let credential = credential.insert(&txn).await?;
-    let settings = match kind {
-        Kind::JiraCloud | Kind::JiraDc => Settings::Jira(
+    let settings = match settings {
+        SettingsEdit::Jira(edit) => Settings::Jira(
             jira_settings::ActiveModel {
                 connection_id: Set(model.id),
-                ..Default::default()
+                publish: edit.publish.map_or(NotSet, Set),
+                squash: edit.squash.map_or(NotSet, Set),
             }
             .insert(&txn)
             .await?
             .into(),
         ),
-        Kind::Linear => Settings::Linear(
+        SettingsEdit::Linear(edit) => Settings::Linear(
             linear_settings::ActiveModel {
                 connection_id: Set(model.id),
-                ..Default::default()
+                publish: edit.publish.map_or(NotSet, Set),
+                squash: edit.squash.map_or(NotSet, Set),
             }
             .insert(&txn)
             .await?

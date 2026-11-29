@@ -261,6 +261,50 @@ async fn connection_names_are_unique_per_profile() {
     assert_eq!(names, ["Linear", "Other"]);
 }
 
+#[tokio::test]
+async fn add_connection_with_settings_saves_them_together() {
+    let Setup { service, _dir } = setup().await;
+
+    let added = service
+        .add_connection_with_settings(
+            jira_cloud(SecretStore::Plaintext),
+            SettingsEdit::Jira(JiraSettingsEdit {
+                publish: None,
+                squash: Some(true),
+            }),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        added.settings,
+        Settings::Jira(JiraSettings {
+            publish: true,
+            squash: true
+        })
+    ));
+    let stored = service.get_connection("Jira").await.unwrap();
+    assert!(matches!(
+        stored.settings,
+        Settings::Jira(JiraSettings {
+            publish: true,
+            squash: true
+        })
+    ));
+
+    let err = service
+        .add_connection_with_settings(
+            linear("Linear"),
+            SettingsEdit::Jira(JiraSettingsEdit::default()),
+        )
+        .await
+        .unwrap_err();
+    assert!(matches!(
+        err,
+        NirvanaError::Domain(DomainError::UnexpectedSettings(Kind::Linear))
+    ));
+    assert!(service.get_connection("Linear").await.is_err());
+}
+
 fn identity_of(kind: Kind) -> Option<String> {
     (kind == Kind::JiraCloud).then(|| "me@example.com".to_string())
 }

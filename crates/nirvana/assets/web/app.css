@@ -172,6 +172,16 @@ body {
   line-height: var(--line-height-snug);
 }
 
+.field-row {
+  display: flex;
+  gap: var(--space-150);
+}
+
+.field-row > * {
+  flex: 1;
+  min-width: 0;
+}
+
 .field-error {
   display: block;
   margin-top: var(--space-050);
@@ -200,6 +210,38 @@ body {
   box-shadow: 0 0 0 3px var(--fill-accent-subtle);
 }
 
+.secret {
+  position: relative;
+}
+
+.secret .input {
+  padding-right: 56px;
+}
+
+.secret .masked {
+  -webkit-text-security: disc;
+}
+
+.secret-toggle {
+  position: absolute;
+  top: 50%;
+  right: var(--space-075);
+  padding: var(--space-025) var(--space-075);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.secret-toggle:hover {
+  background: var(--fill-hover);
+  color: var(--text-primary);
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -213,6 +255,7 @@ body {
   font-family: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--weight-medium);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -244,4 +287,153 @@ body {
   opacity: var(--disabled-opacity);
   cursor: default;
   pointer-events: none;
+}
+
+.seg {
+  display: inline-flex;
+  gap: var(--space-025);
+  padding: var(--space-025);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-default);
+}
+
+.seg-option {
+  padding: var(--space-050) var(--space-150);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.seg-option:hover {
+  background: var(--fill-hover);
+  color: var(--text-primary);
+}
+
+.seg-option:active {
+  background: var(--fill-pressed);
+}
+
+.seg-option.active {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+
+.form-warning {
+  margin: calc(-1 * var(--space-100)) 0 var(--space-150);
+  color: var(--status-warning);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.section-label {
+  margin-top: var(--space-050);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs2);
+  line-height: var(--line-height-snug);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-150);
+  padding: var(--space-150) 0;
+  border-top: 1px solid var(--border-default);
+}
+
+.toggle-row:has(.toggle:disabled) {
+  opacity: var(--disabled-opacity);
+}
+
+.toggle-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.toggle-label {
+  display: block;
+}
+
+.toggle-sub {
+  display: block;
+  margin-top: var(--space-025);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.toggle {
+  appearance: none;
+  flex-shrink: 0;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--radius-full);
+  background: var(--fill-neutral-strong);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.toggle::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s;
+}
+
+.toggle:checked {
+  background: var(--accent);
+}
+
+.toggle:checked::before {
+  transform: translateX(14px);
+}
+
+.toggle:disabled {
+  cursor: default;
+}
+
+.test-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  margin-right: auto;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.test-status.success {
+  color: var(--status-success);
+}
+
+.test-status.danger {
+  color: var(--status-danger);
+}
+
+.pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
 }

@@ -211,6 +211,7 @@ mod tests {
             "/app.css",
             "/tokens.css",
             "/api.js",
+            "/forms/connection.js",
             "/forms/profile.js",
             "/setup.css",
             "/setup.js",
@@ -272,6 +273,11 @@ mod tests {
             html.contains(r#"x-data="profileForm({ switch: true })""#),
             "{html}"
         );
+        assert!(
+            html.contains(r#"x-data="connectionForm({ requireTest: true, storage: '"#),
+            "{html}"
+        );
+        assert!(html.contains(r#"x-show="step === 2""#), "{html}");
         assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
     }
 

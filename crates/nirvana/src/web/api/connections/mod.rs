@@ -6,7 +6,10 @@ use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, patch, post};
-use nirvana_core::{ConnectionData, ConnectionEdit, Kind, Nirvana, NirvanaError, SecretStore};
+use nirvana_core::{
+    ConnectionData, ConnectionEdit, JiraSettingsEdit, Kind, LinearSettingsEdit, Nirvana,
+    NirvanaError, SecretStore, SettingsEdit,
+};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use settings::Settings;
@@ -54,6 +57,8 @@ struct NewConnection {
     identity: Option<String>,
     storage: Option<String>,
     token: SecretString,
+    publish: Option<bool>,
+    squash: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -93,15 +98,24 @@ async fn add(
         None if nirvana.keyring_status().await.is_ok() => SecretStore::Keyring,
         None => SecretStore::Plaintext,
     };
+    let kind = new.kind.parse::<Kind>().map_err(NirvanaError::from)?;
+    let (publish, squash) = (new.publish, new.squash);
+    let settings = match kind {
+        Kind::JiraCloud | Kind::JiraDc => SettingsEdit::Jira(JiraSettingsEdit { publish, squash }),
+        Kind::Linear => SettingsEdit::Linear(LinearSettingsEdit { publish, squash }),
+    };
     let connection = nirvana
-        .add_connection(ConnectionData {
-            name: new.name,
-            kind: new.kind.parse::<Kind>().map_err(NirvanaError::from)?,
-            host: new.host,
-            identity: new.identity,
-            secret_store,
-            token: new.token,
-        })
+        .add_connection_with_settings(
+            ConnectionData {
+                name: new.name,
+                kind,
+                host: new.host,
+                identity: new.identity,
+                secret_store,
+                token: new.token,
+            },
+            settings,
+        )
         .await?;
     Ok((StatusCode::CREATED, Json(connection.into())))
 }
@@ -242,6 +256,20 @@ mod tests {
 
         assert_eq!(status, StatusCode::CREATED);
         assert_eq!(added["storage"], "plaintext");
+    }
+
+    #[tokio::test]
+    async fn adds_connection_with_the_given_settings() {
+        let server = TestServer::new(&[]).await;
+        let body = with(linear("linear.app/nirvana"), "publish", json!(true));
+
+        let (status, added) = server.post("/api/connections", body).await;
+
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(
+            added["settings"],
+            json!({ "publish": true, "squash": false })
+        );
     }
 
     #[tokio::test]

@@ -383,7 +383,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Make it possible to toggle it from the settings.
 - [x] Setup: profile step, shared form components, a script and stylesheet
       per page.
-- [ ] Setup: connect and done steps.
+- [x] Setup: connect and done steps.
 - [ ] Redirect to setup when there is no profile, sidebar nav links.
 - [ ] Profiles page and new profile modal.
 - [ ] Connections on the profiles page: list, test, settings, add, remove.

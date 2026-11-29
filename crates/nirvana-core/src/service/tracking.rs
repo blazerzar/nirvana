@@ -24,25 +24,15 @@ use crate::service::publish::stuck_before;
 const TICKET_STARTED_AT: &str = "ticket_started_at";
 
 impl Nirvana {
-    /// Returns the running slot of the active profile with its ticket and
-    /// issue URL.
+    /// Returns the running slot of the active profile with its ticket.
     ///
     /// # Errors
     ///
     /// Returns an error if no profile is active, the config is unavailable or
     /// a database query fails.
-    pub async fn running_slot(&self) -> Result<Option<LinkedSlot>, NirvanaError> {
+    pub async fn running_slot(&self) -> Result<Option<Slot>, NirvanaError> {
         let profile = self.find_active_profile().await?;
-        let Some((model, ticket, connection)) = slot::Entity::find_running(profile.id)
-            .find_also_related(ticket::Entity)
-            .and_also_related(connection::Entity)
-            .one(&self.db)
-            .await?
-        else {
-            return Ok(None);
-        };
-        let ticket = ticket.ok_or(DomainError::TicketIdNotFound(model.ticket_id))?;
-        Ok(Some(LinkedSlot::new(model, ticket, connection.as_ref())?))
+        find_running_slot(&self.db, profile.id).await
     }
 
     /// Returns the ticket that [`Nirvana::resume_slot`] or
@@ -946,7 +936,7 @@ mod tests {
         assert_eq!(resumed.ticket.id, last.id);
         assert_eq!(resumed.model.stopped_at, None);
         let running = service.running_slot().await.unwrap().unwrap();
-        assert_eq!(running.slot.model, resumed.model);
+        assert_eq!(running.model, resumed.model);
     }
 
     #[tokio::test]
@@ -1067,7 +1057,7 @@ mod tests {
         assert_eq!(started.ticket.id, previous.id);
         assert_eq!(started.model.stopped_at, None);
         let running = service.running_slot().await.unwrap().unwrap();
-        assert_eq!(running.slot.model, started.model);
+        assert_eq!(running.model, started.model);
     }
 
     #[tokio::test]
@@ -1204,11 +1194,10 @@ mod tests {
             .seed_slot(&ticket, Utc::now().timestamp() - 300, None)
             .await;
 
-        let LinkedSlot { slot, issue_url } = service.running_slot().await.unwrap().unwrap();
+        let slot = service.running_slot().await.unwrap().unwrap();
 
         assert_eq!(slot.model, running);
         assert_eq!(slot.ticket, ticket);
-        assert_eq!(issue_url.as_deref(), Some("http://127.0.0.1:9/issue/NIR-1"));
     }
 
     async fn listed_slot_ids(
@@ -1326,8 +1315,8 @@ mod tests {
         let local = service.seed_ticket("LOCAL-1", "Review", 0, 0).await;
         let now = Utc::now().timestamp();
         service.seed_slot(&linear, now - 900, Some(now - 800)).await;
-        service.seed_slot(&jira, now - 700, Some(now - 600)).await;
-        service.seed_slot(&local, now - 500, Some(now - 400)).await;
+        service.seed_slot(&local, now - 700, Some(now - 600)).await;
+        service.seed_slot(&jira, now - 500, None).await;
 
         let issue_urls: Vec<Option<String>> = service
             .list_slots(now - 3600, None, false)
@@ -1341,8 +1330,8 @@ mod tests {
             issue_urls,
             [
                 Some("http://127.0.0.1:9/issue/NIR-1".to_string()),
-                Some("http://127.0.0.1:9/browse/ENG-1".to_string()),
                 None,
+                Some("http://127.0.0.1:9/browse/ENG-1".to_string()),
             ]
         );
     }

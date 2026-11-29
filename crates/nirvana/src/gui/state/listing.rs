@@ -52,6 +52,7 @@ pub(in crate::gui) enum View {
 pub(in crate::gui) struct Today {
     date: NaiveDate,
     slots: Vec<(LinkedSlot, PublishState)>,
+    running: Option<LinkedSlot>,
     unpublished: UnpublishedSummary,
 }
 
@@ -72,7 +73,7 @@ pub(in crate::gui) struct Ticket<T> {
 #[derive(Clone)]
 pub(in crate::gui) enum Message {
     Load,
-    TodayLoaded(Today),
+    TodayLoaded(Box<Today>),
     PublishableLoaded(Vec<Slot>),
     UnpublishedLoaded(Vec<Day<(LinkedSlot, PublishState)>>),
     Failed(Failure),
@@ -101,7 +102,7 @@ impl State {
                     return Task::batch(loads.into_iter().chain(unpublished));
                 }
             }
-            Message::TodayLoaded(today) => self.today = Some(today),
+            Message::TodayLoaded(today) => self.today = Some(*today),
             Message::PublishableLoaded(slots) => self.publishable = slots,
             Message::UnpublishedLoaded(days) => {
                 if self.scope == Scope::Unpublished {
@@ -168,6 +169,11 @@ impl State {
         &self.publishable
     }
 
+    /// Returns the running slot, loaded with the slots of today.
+    pub(in crate::gui) fn running(&self) -> Option<&LinkedSlot> {
+        self.today.as_ref()?.running.as_ref()
+    }
+
     /// Returns the stopped slots of today, newest first.
     pub(in crate::gui) fn slots(&self) -> &[(LinkedSlot, PublishState)] {
         self.today.as_ref().map_or(&[], |today| &today.slots)
@@ -200,11 +206,15 @@ fn load_today(nirvana: Arc<Nirvana>) -> Task<Message> {
         Ok::<_, NirvanaError>((listed, unpublished))
     })
     .map(move |loaded| match loaded {
-        Ok((listed, unpublished)) => Message::TodayLoaded(Today {
-            date,
-            slots: stopped_newest_first(listed),
-            unpublished,
-        }),
+        Ok((listed, unpublished)) => {
+            let (running, slots) = split_running(listed);
+            Message::TodayLoaded(Box::new(Today {
+                date,
+                slots,
+                running,
+                unpublished,
+            }))
+        }
         Err(e) => {
             error!("{}", chain(&e));
             Message::Failed(Failure::from_error(LOAD_FAILED, &e))
@@ -241,16 +251,17 @@ fn load_unpublished(nirvana: Arc<Nirvana>) -> Task<Message> {
     })
 }
 
-/// Keeps the stopped slots of `listed`, which is ordered by start, oldest
-/// first, and returns them newest first.
-fn stopped_newest_first(
+/// Splits `listed`, which is ordered by start, oldest first, into the
+/// running slot and the stopped slots, newest first.
+fn split_running(
     listed: Vec<(LinkedSlot, PublishState)>,
-) -> Vec<(LinkedSlot, PublishState)> {
-    listed
+) -> (Option<LinkedSlot>, Vec<(LinkedSlot, PublishState)>) {
+    let (running, stopped): (Vec<_>, Vec<_>) = listed
         .into_iter()
         .rev()
-        .filter(|(listed, _)| listed.slot.model.stopped_at.is_some())
-        .collect()
+        .partition(|(listed, _)| listed.slot.model.stopped_at.is_none());
+    let running = running.into_iter().next().map(|(running, _)| running);
+    (running, stopped)
 }
 
 /// Opens the issue at `url` in the browser.

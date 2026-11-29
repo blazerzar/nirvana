@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(edited.model.started_at, now - 1200);
         assert_eq!(edited.model.stopped_at, None);
         assert_eq!(
-            service.running_slot().await.unwrap().unwrap().slot.model,
+            service.running_slot().await.unwrap().unwrap().model,
             edited.model
         );
     }
@@ -686,7 +686,7 @@ mod tests {
 
         assert_eq!(edited.model.stopped_at, None);
         assert_eq!(
-            service.running_slot().await.unwrap().unwrap().slot.model,
+            service.running_slot().await.unwrap().unwrap().model,
             edited.model
         );
     }

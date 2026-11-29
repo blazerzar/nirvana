@@ -58,10 +58,7 @@ impl At {
 }
 
 async fn status(State(nirvana): State<Arc<Nirvana>>) -> Result<Json<Status>, Error> {
-    let running = nirvana
-        .running_slot()
-        .await?
-        .map(|running| Slot::from(running.slot));
+    let running = nirvana.running_slot().await?.map(Slot::from);
     Ok(Json(Status { running }))
 }
 

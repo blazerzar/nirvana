@@ -34,28 +34,21 @@ pub(super) fn listing<'a>(
     tracking_state: &'a tracking::State,
     web_available: bool,
 ) -> Column<'a, Message> {
-    let running_day = tracking_state
-        .running()
-        .and_then(|running| local_date(running.model.started_at).ok());
+    let running = state.running();
+    let running_day = running.and_then(|running| local_date(running.slot.model.started_at).ok());
     let days = state.unpublished_days(running_day);
     let (label, total, list) = match state.scope() {
         Scope::Today => (
             state.today().map_or_else(|| TODAY.to_owned(), today_label),
             tracking_state.today_total(),
-            today_list(state, tracking_state),
+            today_list(state),
         ),
         Scope::Unpublished => (
             unpublished_label(days.len()),
             days.iter()
-                .map(|day| day_total(day, running_day, tracking_state))
+                .map(|day| day_total(day, running_day, running))
                 .sum(),
-            unpublished_list(
-                &days,
-                state.view(),
-                state.today(),
-                running_day,
-                tracking_state,
-            ),
+            unpublished_list(&days, state.view(), state.today(), running_day, running),
         ),
     };
     let total = LABEL_STRONG.text(format_duration(total)).style(primary);
@@ -146,12 +139,9 @@ fn footer<'a>(
 }
 
 /// The running slot and today's stopped slots, or the empty state.
-fn today_list<'a>(
-    state: &'a listing::State,
-    tracking_state: &'a tracking::State,
-) -> Element<'a, Message> {
+fn today_list(state: &listing::State) -> Element<'_, Message> {
     let slots: Vec<_> = state.slots().iter().collect();
-    let running = tracking_state.running();
+    let running = state.running();
     if running.is_none() && slots.is_empty() {
         return empty(
             "nothing tracked yet today",
@@ -160,7 +150,7 @@ fn today_list<'a>(
     }
     scroll_area(
         listing::LIST,
-        rows(state.view(), &slots, running, tracking_state)
+        rows(state.view(), &slots, running)
             .padding(Padding::from([spacing::S0, spacing::S150]).bottom(spacing::S100)),
         Length::Fill,
     )
@@ -173,7 +163,7 @@ fn unpublished_list<'a>(
     view: View,
     today: Option<NaiveDate>,
     running_day: Option<NaiveDate>,
-    tracking_state: &'a tracking::State,
+    running: Option<&'a LinkedSlot>,
 ) -> Element<'a, Message> {
     if days.is_empty() {
         return empty(
@@ -182,15 +172,13 @@ fn unpublished_list<'a>(
         );
     }
     let sections = days.iter().enumerate().map(|(index, day)| {
-        let running = (Some(day.date) == running_day)
-            .then(|| tracking_state.running())
-            .flatten();
-        let rows = rows(view, &day.items, running, tracking_state).padding(
+        let day_running = running.filter(|_| Some(day.date) == running_day);
+        let rows = rows(view, &day.items, day_running).padding(
             Padding::from([spacing::S0, spacing::S150])
                 .top(spacing::S050)
                 .bottom(spacing::S075),
         );
-        let total = day_total(day, running_day, tracking_state);
+        let total = day_total(day, running_day, running);
         let is_first = index == 0;
         column![
             day_header(day.date, Some(day.date) == today, total, !is_first),
@@ -206,22 +194,20 @@ fn unpublished_list<'a>(
 fn rows<'a>(
     view: View,
     slots: &[&'a (LinkedSlot, PublishState)],
-    running: Option<&'a Slot>,
-    tracking_state: &'a tracking::State,
+    running: Option<&'a LinkedSlot>,
 ) -> Column<'a, Message> {
-    let elapsed = tracking_state.elapsed();
-    let running_issue_url = tracking_state.running_issue_url();
     match view {
         View::ByTime => Column::new()
             .push(running.map(|running| {
-                let row = running_slot(running, elapsed);
+                let slot = &running.slot;
+                let row = running_slot(slot);
                 slot_row(
                     row.mark,
                     row.range,
-                    &running.ticket.ticket_key,
-                    &running.ticket.title,
+                    &slot.ticket.ticket_key,
+                    &slot.ticket.title,
                     row.duration,
-                    running_issue_url.map(open_issue),
+                    running.issue_url.as_deref().map(open_issue),
                 )
             }))
             .extend(slots.iter().map(|(listed, publish_state)| {
@@ -237,8 +223,7 @@ fn rows<'a>(
                 )
             })),
         View::ByTicket => {
-            Column::with_children(ticket_groups(slots, running, running_issue_url, elapsed))
-                .spacing(spacing::S075)
+            Column::with_children(ticket_groups(slots, running)).spacing(spacing::S075)
         }
     }
 }
@@ -247,28 +232,23 @@ fn rows<'a>(
 /// the running ticket first.
 fn ticket_groups<'a>(
     slots: &[&'a (LinkedSlot, PublishState)],
-    running: Option<&'a Slot>,
-    running_issue_url: Option<&'a str>,
-    elapsed: i64,
+    running: Option<&'a LinkedSlot>,
 ) -> impl Iterator<Item = Element<'a, Message>> {
     let seconds_of = |(listed, _): &&(LinkedSlot, PublishState)| listed.slot.elapsed();
     group_by_ticket(
         slots.to_vec(),
-        running.map(|running| running.ticket.id),
+        running.map(|running| running.slot.ticket.id),
         |(listed, _)| listed.slot.ticket.id,
         seconds_of,
     )
     .into_iter()
     .filter_map(move |group| {
-        let running = running.filter(|running| running.ticket.id == group.id);
-        let first = group.items.first();
-        let ticket = running
-            .map(|running| &running.ticket)
-            .or_else(|| first.map(|(listed, _)| &listed.slot.ticket))?;
-        let issue_url = first.map_or(running_issue_url, |(listed, _)| listed.issue_url.as_deref());
+        let running = running.filter(|running| running.slot.ticket.id == group.id);
+        let linked = running.or_else(|| group.items.first().map(|(listed, _)| listed))?;
+        let ticket = &linked.slot.ticket;
         let stopped: i64 = group.items.iter().map(seconds_of).sum();
-        let total = stopped + running.map_or(0, |_| elapsed);
-        let running = running.map(|running| running_slot(running, elapsed));
+        let total = stopped + running.map_or(0, |running| running.slot.elapsed());
+        let running = running.map(|running| running_slot(&running.slot));
         let stopped = group
             .items
             .iter()
@@ -278,7 +258,7 @@ fn ticket_groups<'a>(
             &ticket.title,
             format_duration(total),
             running.into_iter().chain(stopped).collect(),
-            issue_url.map(open_issue),
+            linked.issue_url.as_deref().map(open_issue),
         ))
     })
 }
@@ -287,11 +267,11 @@ fn open_issue(url: &str) -> Message {
     Message::Listing(listing::Message::OpenIssue(url.to_owned()))
 }
 
-fn running_slot(running: &Slot, elapsed: i64) -> GroupSlot {
+fn running_slot(running: &Slot) -> GroupSlot {
     GroupSlot {
         mark: Mark::Running,
         range: (time_of_day(running.model.started_at), "now".to_owned()),
-        duration: format_duration(elapsed),
+        duration: format_duration(running.elapsed()),
     }
 }
 
@@ -336,18 +316,16 @@ fn day_header<'a>(
 fn day_total(
     day: &Day<&(LinkedSlot, PublishState)>,
     running_day: Option<NaiveDate>,
-    tracking_state: &tracking::State,
+    running: Option<&LinkedSlot>,
 ) -> i64 {
     let stopped: i64 = day
         .items
         .iter()
         .map(|(listed, _)| listed.slot.elapsed())
         .sum();
-    let running = if Some(day.date) == running_day {
-        tracking_state.elapsed()
-    } else {
-        0
-    };
+    let running = running
+        .filter(|_| Some(day.date) == running_day)
+        .map_or(0, |running| running.slot.elapsed());
     stopped + running
 }
 

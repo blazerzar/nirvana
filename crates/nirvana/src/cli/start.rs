@@ -93,10 +93,7 @@ async fn select_ticket(
             }
         })
         .collect();
-    let running_ticket_id = service
-        .running_slot()
-        .await?
-        .map(|running| running.slot.ticket.id);
+    let running_ticket_id = service.running_slot().await?.map(|slot| slot.ticket.id);
     let default = tickets
         .iter()
         .position(|(ticket, _)| Some(ticket.id) != running_ticket_id)

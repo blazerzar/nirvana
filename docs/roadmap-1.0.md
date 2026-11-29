@@ -334,7 +334,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] `list` and `publish` select slots started in the range, and `list`
       also the running slot when the range reaches now (implementation
       guide §3 #34).
-- [ ] Return the issue URL from core with slots, so frontends do not fetch
+- [x] Return the issue URL from core with slots, so frontends do not fetch
       the active connection and build it themselves.
 - [ ] Connection health checks (ping every 60 s, latency, auth status),
       shown as the connection status in the GUI.

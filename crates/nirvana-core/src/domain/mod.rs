@@ -18,8 +18,8 @@ pub use info::AppInfo;
 pub use logs::LogReader;
 pub use profile::{ActiveProfile, Profile};
 pub use slot::{
-    PublishFailure, PublishResult, PublishState, PublishTarget, Slot, SlotTarget, StartResult,
-    TargetState, UnpublishedSummary,
+    LinkedSlot, PublishFailure, PublishResult, PublishState, PublishTarget, Slot, SlotTarget,
+    StartResult, TargetState, UnpublishedSummary,
 };
 pub use ticket::{Ticket, TicketConnection, TicketPage, TicketSort, TicketTarget};
 

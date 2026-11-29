@@ -57,11 +57,7 @@ impl Connection {
     }
 
     pub fn issue_url(&self, ticket_key: &str) -> String {
-        let host_url = self.host_url();
-        match self.kind {
-            Kind::JiraCloud | Kind::JiraDc => format!("{host_url}/browse/{ticket_key}"),
-            Kind::Linear => format!("{host_url}/issue/{ticket_key}"),
-        }
+        self.kind.issue_url(&self.model.host, ticket_key)
     }
 }
 
@@ -88,6 +84,15 @@ impl Kind {
             Self::JiraCloud => "jira-cloud",
             Self::JiraDc => "jira-dc",
             Self::Linear => "linear",
+        }
+    }
+
+    /// Returns the URL of the issue `ticket_key` on `host`.
+    pub fn issue_url(self, host: &str, ticket_key: &str) -> String {
+        let host_url = host_url(host);
+        match self {
+            Self::JiraCloud | Self::JiraDc => format!("{host_url}/browse/{ticket_key}"),
+            Self::Linear => format!("{host_url}/issue/{ticket_key}"),
         }
     }
 

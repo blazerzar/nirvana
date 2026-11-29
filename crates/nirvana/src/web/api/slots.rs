@@ -164,8 +164,8 @@ async fn list(
         .list_slots(list.from, list.to, list.by_ticket)
         .await?
         .into_iter()
-        .map(|(slot, state)| ListedSlot {
-            slot: slot.into(),
+        .map(|(listed, state)| ListedSlot {
+            slot: listed.slot.into(),
             publish_state: publish_state(state),
         })
         .collect();

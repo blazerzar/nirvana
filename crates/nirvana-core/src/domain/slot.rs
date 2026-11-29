@@ -1,6 +1,9 @@
 use chrono::{NaiveDate, Utc};
 use nirvana_entity::{connection, publish_entry, slot, ticket};
 
+use crate::domain::Kind;
+use crate::errors::DomainError;
+
 #[derive(Clone, Debug)]
 pub struct Slot {
     pub model: slot::Model,
@@ -16,6 +19,37 @@ impl Slot {
             self.model.stopped_at,
             Utc::now().timestamp(),
         )
+    }
+}
+
+/// A slot with the URL of its ticket's issue, `None` for a ticket without a
+/// connection.
+#[derive(Clone, Debug)]
+pub struct LinkedSlot {
+    pub slot: Slot,
+    pub issue_url: Option<String>,
+}
+
+impl LinkedSlot {
+    /// Builds the issue URL of `ticket` on `connection`, the ticket's connection.
+    pub(crate) fn new(
+        model: slot::Model,
+        ticket: ticket::Model,
+        connection: Option<&connection::Model>,
+    ) -> Result<Self, DomainError> {
+        let issue_url = match connection {
+            Some(connection) => Some(
+                connection
+                    .kind
+                    .parse::<Kind>()?
+                    .issue_url(&connection.host, &ticket.ticket_key),
+            ),
+            None => None,
+        };
+        Ok(Self {
+            slot: Slot { model, ticket },
+            issue_url,
+        })
     }
 }
 

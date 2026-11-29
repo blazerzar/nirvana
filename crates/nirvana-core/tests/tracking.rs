@@ -1,7 +1,7 @@
 use chrono::Utc;
 use nirvana_core::{
-    ConnectionData, DomainError, Kind, Nirvana, NirvanaError, PublishState, SecretStore, Slot,
-    SlotTarget, StopChange, TicketConnection, TicketSort,
+    ConnectionData, DomainError, Kind, LinkedSlot, Nirvana, NirvanaError, PublishState,
+    SecretStore, SlotTarget, StopChange, TicketConnection, TicketSort,
 };
 use tempfile::TempDir;
 
@@ -43,10 +43,10 @@ async fn setup() -> Setup {
     }
 }
 
-fn summary(slots: &[(Slot, PublishState)]) -> Vec<(&str, i64, Option<i64>)> {
+fn summary(slots: &[(LinkedSlot, PublishState)]) -> Vec<(&str, i64, Option<i64>)> {
     slots
         .iter()
-        .map(|(slot, _)| {
+        .map(|(LinkedSlot { slot, .. }, _)| {
             (
                 slot.ticket.ticket_key.as_str(),
                 slot.model.started_at,
@@ -83,7 +83,7 @@ async fn start_switch_stop_resume() {
     let resumed = service.resume_slot(Some(t4)).await.unwrap();
     assert_eq!(resumed.ticket.ticket_key, "NIR-1");
     let running = service.running_slot().await.unwrap().unwrap();
-    assert_eq!(running.model.id, resumed.model.id);
+    assert_eq!(running.slot.model.id, resumed.model.id);
 
     let slots = service.list_slots(t0, None, false).await.unwrap();
     assert_eq!(
@@ -166,7 +166,7 @@ async fn edit_and_delete() {
         .await
         .unwrap();
     let running = service.running_slot().await.unwrap().unwrap();
-    assert_eq!(running.model.id, id);
+    assert_eq!(running.slot.model.id, id);
 
     service.delete_slot(id).await.unwrap();
     let err = service.get_slot(SlotTarget::Id(id)).await.unwrap_err();

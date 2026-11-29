@@ -64,8 +64,8 @@ async fn opens_030_data_dir() {
     let (_, state) = service.get_slot(SlotTarget::Id(9)).await.unwrap();
     assert_eq!(state, PublishState::Unpublished);
     let running = service.running_slot().await.unwrap().unwrap();
-    assert_eq!(running.model.id, 27);
-    assert_eq!(running.ticket.ticket_key, "PROD-88");
+    assert_eq!(running.slot.model.id, 27);
+    assert_eq!(running.slot.ticket.ticket_key, "PROD-88");
 }
 
 #[tokio::test]
@@ -95,9 +95,12 @@ async fn tracks_on_030_data_dir() {
         "default"
     );
     let running = service.running_slot().await.unwrap().unwrap();
-    assert_eq!(running.model.id, started);
+    assert_eq!(running.slot.model.id, started);
     let (stopped, _) = service.get_slot(SlotTarget::Id(27)).await.unwrap();
-    assert_eq!(stopped.model.stopped_at, Some(running.model.started_at));
+    assert_eq!(
+        stopped.model.stopped_at,
+        Some(running.slot.model.started_at)
+    );
 }
 
 #[tokio::test]

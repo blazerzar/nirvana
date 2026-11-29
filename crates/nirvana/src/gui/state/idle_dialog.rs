@@ -327,7 +327,7 @@ impl Dialog {
                     .map_err(|e| failure(&e))?;
             }
             let running = nirvana.running_slot().await.map_err(|e| failure(&e))?;
-            if running.map(|slot| slot.model.id) != Some(slot_id) {
+            if running.map(|running| running.slot.model.id) != Some(slot_id) {
                 return Err(Failure::new(SAVE_FAILED, Some(TRACKING_CHANGED)));
             }
             let running = Ticket {

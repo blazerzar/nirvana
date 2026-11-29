@@ -192,7 +192,12 @@ fn load_today(nirvana: Arc<Nirvana>) -> Task<Message> {
         }
     };
     Task::future(async move {
-        let listed = nirvana.list_slots(from, None, false).await?;
+        let listed = nirvana
+            .list_slots(from, None, false)
+            .await?
+            .into_iter()
+            .map(|(listed, state)| (listed.slot, state))
+            .collect();
         let unpublished = nirvana.unpublished_summary().await?;
         Ok::<_, NirvanaError>((listed, unpublished))
     })

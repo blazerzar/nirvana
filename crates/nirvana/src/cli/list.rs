@@ -1,6 +1,6 @@
 use chrono::Local;
 use console::{Alignment, Term, style};
-use nirvana_core::{Nirvana, PublishState};
+use nirvana_core::{LinkedSlot, Nirvana, PublishState};
 
 use crate::cli::ListArgs;
 use crate::cli::table::{self, Column};
@@ -45,7 +45,7 @@ pub(crate) async fn run(args: ListArgs) -> anyhow::Result<()> {
     let mut previous_ticket_id = None;
     let rows: Vec<(String, [String; 6])> = slots
         .into_iter()
-        .map(|(slot, state)| {
+        .map(|(LinkedSlot { slot, .. }, state)| {
             let duration = format_duration(slot.elapsed());
             let same_ticket = args.by_ticket
                 && previous_ticket_id.replace(slot.ticket.id) == Some(slot.ticket.id);

@@ -76,7 +76,7 @@ async fn states(service: &Nirvana, from: i64) -> Vec<(i64, PublishState)> {
         .await
         .unwrap()
         .into_iter()
-        .map(|(slot, state)| (slot.model.id, state))
+        .map(|(listed, state)| (listed.slot.model.id, state))
         .collect()
 }
 

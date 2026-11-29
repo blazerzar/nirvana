@@ -232,12 +232,12 @@ fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
         }
     };
     Task::future(async move {
-        let running = nirvana.running_slot().await?;
+        let running = nirvana.running_slot().await?.map(|running| running.slot);
         let stopped: Vec<Slot> = nirvana
             .list_slots(today, None, false)
             .await?
             .into_iter()
-            .map(|(slot, _)| slot)
+            .map(|(listed, _)| listed.slot)
             .filter(|slot| slot.model.stopped_at.is_some())
             .collect();
         let previous = nirvana.previous_ticket().await?;

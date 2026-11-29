@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use chrono::{Datelike, Days, Local, Months, NaiveDate, Weekday};
 use iced::Task;
-use nirvana_core::{Nirvana, PublishState, Slot};
+use nirvana_core::{LinkedSlot, Nirvana, PublishState};
 use tracing::error;
 
 use crate::gui::failure::{Failure, chain};
@@ -189,10 +189,10 @@ fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
     })
 }
 
-fn loaded(today: NaiveDate, listed: &[(Slot, PublishState)]) -> anyhow::Result<Loaded> {
+fn loaded(today: NaiveDate, listed: &[(LinkedSlot, PublishState)]) -> anyhow::Result<Loaded> {
     let mut days = BTreeMap::<NaiveDate, Total>::new();
     let mut running = None;
-    for (slot, state) in listed {
+    for (LinkedSlot { slot, .. }, state) in listed {
         let day = local_date(slot.model.started_at)?;
         match slot.model.stopped_at {
             Some(_) => days.entry(day).or_default().add(*state, slot.elapsed()),

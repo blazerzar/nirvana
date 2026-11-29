@@ -16,16 +16,17 @@ pub(in crate::gui) struct GroupSlot {
 }
 
 /// The key, title, slot count and `total` of a ticket, above its `slots`.
-/// A running ticket is accented.
-pub(in crate::gui) fn ticket_group<'a, Message: 'a>(
+/// A running ticket is accented. The key sends `on_key_press` when clicked.
+pub(in crate::gui) fn ticket_group<'a, Message: Clone + 'a>(
     key: &'a str,
     title: &'a str,
     total: String,
     slots: Vec<GroupSlot>,
+    on_key_press: Option<Message>,
 ) -> Element<'a, Message> {
     let is_running = slots.iter().any(|slot| slot.mark.is_running());
     let header = row![
-        ticket(key, title, is_running),
+        ticket(key, title, is_running, on_key_press),
         CAPTION
             .text(slot_count(slots.len()))
             .style(colored(|tokens| tokens.text_tertiary)),

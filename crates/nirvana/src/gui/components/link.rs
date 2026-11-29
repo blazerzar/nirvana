@@ -2,9 +2,9 @@ use iced::advanced::layout::{self, Layout};
 use iced::advanced::widget::{Tree, Widget};
 use iced::advanced::{Clipboard, Renderer as _, Shell, renderer};
 use iced::widget::Text;
-use iced::{Element, Event, Length, Rectangle, Size, mouse, window};
+use iced::{Color, Element, Event, Length, Rectangle, Size, mouse, window};
 
-use crate::gui::design_system::tokens;
+use crate::gui::design_system::{Tokens, tokens};
 
 const UNDERLINE_WIDTH: f32 = 1.0;
 
@@ -17,13 +17,36 @@ pub(in crate::gui) fn link<'a, Message: Clone + 'a>(
     Element::new(Link {
         label: label.into(),
         on_press,
+        underline: Underline::Always,
         is_hovered: None,
     })
+}
+
+/// A text link in the color of `label`, or of the surrounding text when it
+/// has none, underlined in accent text while hovered. Without `on_press` it
+/// is only `label`.
+pub(in crate::gui) fn hover_link<'a, Message: Clone + 'a>(
+    label: Text<'a>,
+    on_press: Option<Message>,
+) -> Element<'a, Message> {
+    Element::new(Link {
+        label: label.into(),
+        on_press,
+        underline: Underline::OnHover,
+        is_hovered: None,
+    })
+}
+
+#[derive(Clone, Copy)]
+enum Underline {
+    Always,
+    OnHover,
 }
 
 struct Link<'a, Message> {
     label: Element<'a, Message>,
     on_press: Option<Message>,
+    underline: Underline,
     /// Whether the link was hovered when it was last drawn.
     is_hovered: Option<bool>,
 }
@@ -107,18 +130,17 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for Link<'_, M
         tree: &Tree,
         renderer: &mut iced::Renderer,
         theme: &iced::Theme,
-        _style: &renderer::Style,
+        style: &renderer::Style,
         layout: Layout<'_>,
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
-        let tokens = tokens(theme);
-        let is_hovered = self.is_hovered(layout, cursor);
-        let (text_color, underline) = if is_hovered {
-            (tokens.text_primary, tokens.accent)
-        } else {
-            (tokens.text_accent, tokens.border_accent)
-        };
+        let (text_color, underline) = colors(
+            self.underline,
+            self.is_hovered(layout, cursor),
+            style.text_color,
+            tokens(theme),
+        );
         self.label.as_widget().draw(
             &tree.children[0],
             renderer,
@@ -128,7 +150,7 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for Link<'_, M
             cursor,
             viewport,
         );
-        if self.on_press.is_some() {
+        if let Some(underline) = underline.filter(|_| self.on_press.is_some()) {
             let bounds = layout.bounds();
             renderer.fill_quad(
                 renderer::Quad {
@@ -142,5 +164,53 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for Link<'_, M
                 underline,
             );
         }
+    }
+}
+
+/// Returns the text color and the underline color, if any, of a link in the
+/// `underline` mode drawn inside `text_color`.
+fn colors(
+    underline: Underline,
+    is_hovered: bool,
+    text_color: Color,
+    tokens: &Tokens,
+) -> (Color, Option<Color>) {
+    match (underline, is_hovered) {
+        (Underline::Always, true) => (tokens.text_primary, Some(tokens.accent)),
+        (Underline::Always, false) => (tokens.text_accent, Some(tokens.border_accent)),
+        (Underline::OnHover, true) => (text_color, Some(tokens.text_accent)),
+        (Underline::OnHover, false) => (text_color, None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokens::LIGHT;
+
+    #[test]
+    fn hover_link_is_underlined_only_while_hovered() {
+        let text_color = LIGHT.text_secondary;
+        assert_eq!(
+            colors(Underline::OnHover, false, text_color, &LIGHT),
+            (text_color, None)
+        );
+        assert_eq!(
+            colors(Underline::OnHover, true, text_color, &LIGHT),
+            (text_color, Some(LIGHT.text_accent))
+        );
+    }
+
+    #[test]
+    fn link_is_underlined_and_turns_primary_on_hover() {
+        let text_color = LIGHT.text_secondary;
+        assert_eq!(
+            colors(Underline::Always, false, text_color, &LIGHT),
+            (LIGHT.text_accent, Some(LIGHT.border_accent))
+        );
+        assert_eq!(
+            colors(Underline::Always, true, text_color, &LIGHT),
+            (LIGHT.text_primary, Some(LIGHT.accent))
+        );
     }
 }

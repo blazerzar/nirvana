@@ -108,34 +108,28 @@ impl Nirvana {
                 )
                 .order_by(TICKET_STARTED_AT, Order::Asc);
         }
-        let (rows, connections): (Vec<_>, Vec<_>) = query
+        let rows = query
             .order_by_asc(slot::COLUMN.started_at)
             .all(&self.db)
-            .await?
-            .into_iter()
-            .map(|(model, ticket, connection)| ((model, ticket), connection))
-            .unzip();
-        with_publish_states(&self.db, rows)
-            .await?
-            .into_iter()
-            .zip(connections)
-            .map(|((Slot { model, ticket }, state), connection)| {
-                Ok((LinkedSlot::new(model, ticket, connection.as_ref())?, state))
-            })
-            .collect()
+            .await?;
+        with_publish_states(&self.db, rows).await
     }
 
     /// Returns the stopped slots of the active profile that are not
-    /// published, with their tickets and publish states, ordered by start.
+    /// published, with their tickets, issue URLs and publish states, ordered
+    /// by start.
     ///
     /// # Errors
     ///
     /// Returns an error if no profile is active, the config is unavailable or
     /// a database query fails.
-    pub async fn list_unpublished_slots(&self) -> Result<Vec<(Slot, PublishState)>, NirvanaError> {
+    pub async fn list_unpublished_slots(
+        &self,
+    ) -> Result<Vec<(LinkedSlot, PublishState)>, NirvanaError> {
         let profile = self.find_active_profile().await?;
         let rows = slot::Entity::find_unpublished(profile.id)
             .find_also_related(ticket::Entity)
+            .and_also_related(connection::Entity)
             .order_by_asc(slot::COLUMN.started_at)
             .all(&self.db)
             .await?;
@@ -511,22 +505,29 @@ fn local_day(timestamp: i64) -> Option<chrono::NaiveDate> {
     DateTime::from_timestamp(timestamp, 0).map(|utc| utc.with_timezone(&Local).date_naive())
 }
 
-/// Pairs each slot with its ticket and its publish state.
+/// Pairs each slot with its ticket, its issue URL and its publish state.
 async fn with_publish_states(
     db: &impl ConnectionTrait,
-    rows: Vec<(slot::Model, Option<ticket::Model>)>,
-) -> Result<Vec<(Slot, PublishState)>, NirvanaError> {
-    let (models, tickets): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
+    rows: Vec<(
+        slot::Model,
+        Option<ticket::Model>,
+        Option<connection::Model>,
+    )>,
+) -> Result<Vec<(LinkedSlot, PublishState)>, NirvanaError> {
+    let (models, tickets): (Vec<_>, Vec<_>) = rows
+        .into_iter()
+        .map(|(model, ticket, connection)| (model, (ticket, connection)))
+        .unzip();
     let entries = models.load_many(publish_entry::Entity, db).await?;
     let stuck_before = stuck_before();
     models
         .into_iter()
         .zip(tickets)
         .zip(entries)
-        .map(|((model, ticket), entries)| {
+        .map(|((model, (ticket, connection)), entries)| {
             let ticket = ticket.ok_or(DomainError::TicketIdNotFound(model.ticket_id))?;
             let state = PublishState::from_entries(&entries, stuck_before);
-            Ok((Slot { model, ticket }, state))
+            Ok((LinkedSlot::new(model, ticket, connection.as_ref())?, state))
         })
         .collect()
 }
@@ -1293,6 +1294,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn list_unpublished_slots_returns_issue_urls() {
+        let (mut service, [linear, _]) = setup().await;
+        service.use_connection(None);
+        let local = service.seed_ticket("LOCAL-1", "Review", 0, 0).await;
+        let now = Utc::now().timestamp();
+        service.seed_slot(&linear, now - 900, Some(now - 800)).await;
+        service.seed_slot(&local, now - 700, Some(now - 600)).await;
+
+        let issue_urls: Vec<Option<String>> = service
+            .list_unpublished_slots()
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(listed, _)| listed.issue_url)
+            .collect();
+
+        assert_eq!(
+            issue_urls,
+            [Some("http://127.0.0.1:9/issue/NIR-1".to_string()), None]
+        );
+    }
+
+    #[tokio::test]
     async fn list_slots_returns_issue_urls_per_connection() {
         let (mut service, [linear, _]) = setup().await;
         service.seed(Jira).await;
@@ -1418,7 +1442,7 @@ mod tests {
             .await
             .unwrap()
             .into_iter()
-            .map(|(slot, state)| (slot.model.id, state))
+            .map(|(listed, state)| (listed.slot.model.id, state))
             .collect();
 
         assert_eq!(

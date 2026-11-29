@@ -357,6 +357,8 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Listing pane: unpublished scope with day headers.
 - [x] Listing pane: footer (unpublished days and total, link to web).
 - [x] Listing pane: expand to full width.
+- [x] Listing pane: ticket keys open the issue in the browser, underlined on
+      hover.
 - [ ] Minimum size for the main window, so the listing pane (at least 400px)
       always fits.
 - [ ] Menu bar support (macOS).

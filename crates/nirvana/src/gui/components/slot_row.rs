@@ -4,7 +4,7 @@ use iced::widget::{container, row, text};
 use iced::{Border, Color, Element, Length, Padding, Theme};
 use nirvana_core::PublishState;
 
-use super::ellipsized_text;
+use super::{ellipsized_text, hover_link};
 use crate::gui::design_system::typography::{BODY, BODY_LG, LABEL_STRONG, MICRO, TextStyle};
 use crate::gui::design_system::{Tokens, radius, space, tokens};
 
@@ -55,19 +55,21 @@ impl Mark {
 }
 
 /// A slot of a ticket: its mark, time range, key and title, and duration.
-/// The running slot is accented on an accent background.
-pub(in crate::gui) fn slot_row<'a, Message: 'a>(
+/// The running slot is accented on an accent background. The key sends
+/// `on_key_press` when clicked.
+pub(in crate::gui) fn slot_row<'a, Message: Clone + 'a>(
     mark: Mark,
     range: (String, String),
     key: &'a str,
     title: &'a str,
     duration: String,
+    on_key_press: Option<Message>,
 ) -> Element<'a, Message> {
     let is_running = mark.is_running();
     let content = row![
         mark_glyph(mark),
         container(time_range(BODY_LG, range, is_running)).width(TIME_RANGE_WIDTH),
-        ticket(key, title, is_running),
+        ticket(key, title, is_running, on_key_press),
         duration_text(
             BODY_LG,
             duration,
@@ -80,16 +82,20 @@ pub(in crate::gui) fn slot_row<'a, Message: 'a>(
 }
 
 /// The key and title of a ticket, with the key accented while it is
-/// running.
-pub(super) fn ticket<'a, Message: 'a>(
+/// running. The key sends `on_key_press` when clicked.
+pub(super) fn ticket<'a, Message: Clone + 'a>(
     key: &'a str,
     title: &'a str,
     is_running: bool,
+    on_key_press: Option<Message>,
 ) -> Element<'a, Message> {
-    let key = LABEL_STRONG
-        .text(key)
-        .wrapping(Wrapping::None)
-        .style(colored(accented(is_running, |tokens| tokens.text_primary)));
+    let key = hover_link(
+        LABEL_STRONG
+            .text(key)
+            .wrapping(Wrapping::None)
+            .style(colored(accented(is_running, |tokens| tokens.text_primary))),
+        on_key_press,
+    );
     let title = ellipsized_text(BODY, title, tertiary);
     row![key, container(title).clip(true).width(Length::Fill)]
         .spacing(space::S100)

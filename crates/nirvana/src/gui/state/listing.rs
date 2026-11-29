@@ -5,7 +5,7 @@ use chrono::{Local, NaiveDate};
 use iced::Task;
 use iced::widget::operation::RelativeOffset;
 use iced::widget::{Id, operation};
-use nirvana_core::{Nirvana, NirvanaError, PublishState, Slot, UnpublishedSummary};
+use nirvana_core::{LinkedSlot, Nirvana, NirvanaError, PublishState, Slot, UnpublishedSummary};
 use tracing::error;
 
 use crate::gui::failure::{Failure, chain};
@@ -13,6 +13,7 @@ use crate::time::{day_start, local_date};
 
 const LOAD_FAILED: &str = "couldn't load slots";
 const PUBLISHABLE_FAILED: &str = "couldn't load the slots to publish";
+const OPEN_ISSUE_FAILED: &str = "couldn't open the issue";
 pub(in crate::gui) const LIST: Id = Id::new("listing");
 
 /// The shown scope and view, whether the listing fills the window, the
@@ -28,7 +29,7 @@ pub(in crate::gui) struct State {
     opening_unpublished: bool,
     today: Option<Today>,
     publishable: Vec<Slot>,
-    unpublished: Option<Vec<Day<(Slot, PublishState)>>>,
+    unpublished: Option<Vec<Day<(LinkedSlot, PublishState)>>>,
 }
 
 /// The slots the listing shows.
@@ -50,7 +51,7 @@ pub(in crate::gui) enum View {
 #[derive(Clone, Debug)]
 pub(in crate::gui) struct Today {
     date: NaiveDate,
-    slots: Vec<(Slot, PublishState)>,
+    slots: Vec<(LinkedSlot, PublishState)>,
     unpublished: UnpublishedSummary,
 }
 
@@ -73,8 +74,9 @@ pub(in crate::gui) enum Message {
     Load,
     TodayLoaded(Today),
     PublishableLoaded(Vec<Slot>),
-    UnpublishedLoaded(Vec<Day<(Slot, PublishState)>>),
+    UnpublishedLoaded(Vec<Day<(LinkedSlot, PublishState)>>),
     Failed(Failure),
+    OpenIssue(String),
     SelectScope(Scope),
     SelectView(View),
     ToggleExpanded,
@@ -112,6 +114,7 @@ impl State {
                 }
             }
             Message::Failed(_) => {}
+            Message::OpenIssue(url) => return open_issue(url),
             Message::SelectScope(Scope::Today) => {
                 self.opening_unpublished = false;
                 if self.scope != Scope::Today {
@@ -166,7 +169,7 @@ impl State {
     }
 
     /// Returns the stopped slots of today, newest first.
-    pub(in crate::gui) fn slots(&self) -> &[(Slot, PublishState)] {
+    pub(in crate::gui) fn slots(&self) -> &[(LinkedSlot, PublishState)] {
         self.today.as_ref().map_or(&[], |today| &today.slots)
     }
 
@@ -176,7 +179,7 @@ impl State {
     pub(in crate::gui) fn unpublished_days(
         &self,
         running: Option<NaiveDate>,
-    ) -> Vec<Day<&(Slot, PublishState)>> {
+    ) -> Vec<Day<&(LinkedSlot, PublishState)>> {
         let days = self.unpublished.as_deref().unwrap_or_default();
         with_running_day(days, running)
     }
@@ -192,12 +195,7 @@ fn load_today(nirvana: Arc<Nirvana>) -> Task<Message> {
         }
     };
     Task::future(async move {
-        let listed = nirvana
-            .list_slots(from, None, false)
-            .await?
-            .into_iter()
-            .map(|(listed, state)| (listed.slot, state))
-            .collect();
+        let listed = nirvana.list_slots(from, None, false).await?;
         let unpublished = nirvana.unpublished_summary().await?;
         Ok::<_, NirvanaError>((listed, unpublished))
     })
@@ -227,7 +225,9 @@ fn load_publishable(nirvana: Arc<Nirvana>) -> Task<Message> {
 
 fn load_unpublished(nirvana: Arc<Nirvana>) -> Task<Message> {
     Task::future(async move { nirvana.list_unpublished_slots().await }).map(|listed| match listed {
-        Ok(listed) => match group_by_day(listed, |(slot, _)| local_date(slot.model.started_at)) {
+        Ok(listed) => match group_by_day(listed, |(listed, _)| {
+            local_date(listed.slot.model.started_at)
+        }) {
             Ok(days) => Message::UnpublishedLoaded(days),
             Err(e) => {
                 error!("{e:#}");
@@ -243,12 +243,34 @@ fn load_unpublished(nirvana: Arc<Nirvana>) -> Task<Message> {
 
 /// Keeps the stopped slots of `listed`, which is ordered by start, oldest
 /// first, and returns them newest first.
-fn stopped_newest_first(listed: Vec<(Slot, PublishState)>) -> Vec<(Slot, PublishState)> {
+fn stopped_newest_first(
+    listed: Vec<(LinkedSlot, PublishState)>,
+) -> Vec<(LinkedSlot, PublishState)> {
     listed
         .into_iter()
         .rev()
-        .filter(|(slot, _)| slot.model.stopped_at.is_some())
+        .filter(|(listed, _)| listed.slot.model.stopped_at.is_some())
         .collect()
+}
+
+/// Opens the issue at `url` in the browser.
+fn open_issue(url: String) -> Task<Message> {
+    Task::future(async move {
+        let target = url.clone();
+        let failure = match tokio::task::spawn_blocking(move || opener::open(&target)).await {
+            Ok(Ok(())) => return None,
+            Ok(Err(e)) => {
+                error!("cannot open {url}: {}", chain(&e));
+                Failure::from_error(OPEN_ISSUE_FAILED, &e)
+            }
+            Err(e) => {
+                error!("cannot open {url}: {e}");
+                Failure::new(OPEN_ISSUE_FAILED, None)
+            }
+        };
+        Some(Message::Failed(failure))
+    })
+    .and_then(Task::done)
 }
 
 /// Groups `items`, which are ordered by start, oldest first, by the day

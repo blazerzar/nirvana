@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use iced::{Subscription, Task, window};
-use nirvana_core::{Nirvana, NirvanaError, Slot};
+use nirvana_core::{LinkedSlot, Nirvana, NirvanaError, Slot};
 use tracing::{error, info};
 
 use crate::gui::failure::{Failure, chain};
@@ -23,7 +23,7 @@ const PULSE_MIN_OPACITY: f32 = 0.35;
 /// the tickets by when they were last worked on.
 #[derive(Default)]
 pub(in crate::gui) struct State {
-    running: Option<Slot>,
+    running: Option<LinkedSlot>,
     last: Option<Slot>,
     stopped_today: i64,
     today: i64,
@@ -35,7 +35,7 @@ pub(in crate::gui) struct State {
 /// The tracking state read from the database.
 #[derive(Clone)]
 pub(in crate::gui) struct Loaded {
-    running: Option<Slot>,
+    running: Option<LinkedSlot>,
     last: Option<Slot>,
     stopped_today: i64,
     today: i64,
@@ -65,7 +65,11 @@ impl State {
     }
 
     pub(in crate::gui) fn running(&self) -> Option<&Slot> {
-        self.running.as_ref()
+        self.running.as_ref().map(|running| &running.slot)
+    }
+
+    pub(in crate::gui) fn running_issue_url(&self) -> Option<&str> {
+        self.running.as_ref()?.issue_url.as_deref()
     }
 
     pub(in crate::gui) fn last(&self) -> Option<&Slot> {
@@ -80,8 +84,7 @@ impl State {
 
     /// Returns the seconds the running slot has been running for.
     pub(in crate::gui) fn elapsed(&self) -> i64 {
-        self.running
-            .as_ref()
+        self.running()
             .map_or(0, |running| (self.now() - running.model.started_at).max(0))
     }
 
@@ -89,8 +92,7 @@ impl State {
     /// started today.
     pub(in crate::gui) fn today_total(&self) -> i64 {
         let running = self
-            .running
-            .as_ref()
+            .running()
             .filter(|running| running.model.started_at >= self.today)
             .map_or(0, |_| self.elapsed());
         self.stopped_today + running
@@ -110,7 +112,7 @@ impl State {
 
     /// Returns the most recent tickets other than the running one.
     pub(in crate::gui) fn recent(&self) -> Vec<&Recent> {
-        let running = self.running.as_ref().map(|running| running.ticket.id);
+        let running = self.running().map(|running| running.ticket.id);
         recent_except(&self.recent, running)
     }
 
@@ -232,7 +234,7 @@ fn load(nirvana: Arc<Nirvana>) -> Task<Message> {
         }
     };
     Task::future(async move {
-        let running = nirvana.running_slot().await?.map(|running| running.slot);
+        let running = nirvana.running_slot().await?;
         let stopped: Vec<Slot> = nirvana
             .list_slots(today, None, false)
             .await?

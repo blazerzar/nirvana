@@ -38,7 +38,7 @@ use ghost_button::ghost_style;
 pub(super) use key_listener::KeyListener;
 pub(super) use keyhint::RETURN_KEY;
 use keyhint::keyhint;
-pub(super) use link::link;
+pub(super) use link::{hover_link, link};
 pub(super) use logical_scroll::LogicalScroll;
 pub(super) use modal::modal;
 pub(super) use number_badge::number_badge;

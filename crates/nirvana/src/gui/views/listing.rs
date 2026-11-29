@@ -2,7 +2,7 @@ use chrono::{Days, NaiveDate};
 use iced::alignment::{Horizontal, Vertical};
 use iced::widget::{Column, Container, column, container, row, rule, space, text};
 use iced::{Element, Length, Padding, Theme};
-use nirvana_core::{PublishState, Slot, UnpublishedSummary};
+use nirvana_core::{LinkedSlot, PublishState, Slot, UnpublishedSummary};
 
 use super::{MAIN_WINDOW_SIZE, border};
 use crate::gui::app::Message;
@@ -169,7 +169,7 @@ fn today_list<'a>(
 /// A section per day with its header, with the running slot in the section
 /// of its day.
 fn unpublished_list<'a>(
-    days: &[Day<&'a (Slot, PublishState)>],
+    days: &[Day<&'a (LinkedSlot, PublishState)>],
     view: View,
     today: Option<NaiveDate>,
     running_day: Option<NaiveDate>,
@@ -205,11 +205,12 @@ fn unpublished_list<'a>(
 /// grouped by ticket.
 fn rows<'a>(
     view: View,
-    slots: &[&'a (Slot, PublishState)],
+    slots: &[&'a (LinkedSlot, PublishState)],
     running: Option<&'a Slot>,
-    tracking_state: &tracking::State,
+    tracking_state: &'a tracking::State,
 ) -> Column<'a, Message> {
     let elapsed = tracking_state.elapsed();
+    let running_issue_url = tracking_state.running_issue_url();
     match view {
         View::ByTime => Column::new()
             .push(running.map(|running| {
@@ -220,9 +221,11 @@ fn rows<'a>(
                     &running.ticket.ticket_key,
                     &running.ticket.title,
                     row.duration,
+                    running_issue_url.map(open_issue),
                 )
             }))
-            .extend(slots.iter().map(|(slot, publish_state)| {
+            .extend(slots.iter().map(|(listed, publish_state)| {
+                let slot = &listed.slot;
                 let row = stopped_slot(slot, *publish_state);
                 slot_row(
                     row.mark,
@@ -230,10 +233,12 @@ fn rows<'a>(
                     &slot.ticket.ticket_key,
                     &slot.ticket.title,
                     row.duration,
+                    listed.issue_url.as_deref().map(open_issue),
                 )
             })),
         View::ByTicket => {
-            Column::with_children(ticket_groups(slots, running, elapsed)).spacing(spacing::S075)
+            Column::with_children(ticket_groups(slots, running, running_issue_url, elapsed))
+                .spacing(spacing::S075)
         }
     }
 }
@@ -241,37 +246,45 @@ fn rows<'a>(
 /// A group per ticket of the `running` slot and the stopped `slots`, with
 /// the running ticket first.
 fn ticket_groups<'a>(
-    slots: &[&'a (Slot, PublishState)],
+    slots: &[&'a (LinkedSlot, PublishState)],
     running: Option<&'a Slot>,
+    running_issue_url: Option<&'a str>,
     elapsed: i64,
 ) -> impl Iterator<Item = Element<'a, Message>> {
-    let seconds_of = |(slot, _): &&(Slot, PublishState)| slot.elapsed();
+    let seconds_of = |(listed, _): &&(LinkedSlot, PublishState)| listed.slot.elapsed();
     group_by_ticket(
         slots.to_vec(),
         running.map(|running| running.ticket.id),
-        |(slot, _)| slot.ticket.id,
+        |(listed, _)| listed.slot.ticket.id,
         seconds_of,
     )
     .into_iter()
     .filter_map(move |group| {
         let running = running.filter(|running| running.ticket.id == group.id);
+        let first = group.items.first();
         let ticket = running
             .map(|running| &running.ticket)
-            .or_else(|| group.items.first().map(|(slot, _)| &slot.ticket))?;
+            .or_else(|| first.map(|(listed, _)| &listed.slot.ticket))?;
+        let issue_url = first.map_or(running_issue_url, |(listed, _)| listed.issue_url.as_deref());
         let stopped: i64 = group.items.iter().map(seconds_of).sum();
         let total = stopped + running.map_or(0, |_| elapsed);
         let running = running.map(|running| running_slot(running, elapsed));
         let stopped = group
             .items
             .iter()
-            .map(|(slot, publish_state)| stopped_slot(slot, *publish_state));
+            .map(|(listed, publish_state)| stopped_slot(&listed.slot, *publish_state));
         Some(ticket_group(
             &ticket.ticket_key,
             &ticket.title,
             format_duration(total),
             running.into_iter().chain(stopped).collect(),
+            issue_url.map(open_issue),
         ))
     })
+}
+
+fn open_issue(url: &str) -> Message {
+    Message::Listing(listing::Message::OpenIssue(url.to_owned()))
 }
 
 fn running_slot(running: &Slot, elapsed: i64) -> GroupSlot {
@@ -321,11 +334,15 @@ fn day_header<'a>(
 /// Returns the seconds of the stopped slots of `day`, with the running slot
 /// when it started on that day.
 fn day_total(
-    day: &Day<&(Slot, PublishState)>,
+    day: &Day<&(LinkedSlot, PublishState)>,
     running_day: Option<NaiveDate>,
     tracking_state: &tracking::State,
 ) -> i64 {
-    let stopped: i64 = day.items.iter().map(|(slot, _)| slot.elapsed()).sum();
+    let stopped: i64 = day
+        .items
+        .iter()
+        .map(|(listed, _)| listed.slot.elapsed())
+        .sum();
     let running = if Some(day.date) == running_day {
         tracking_state.elapsed()
     } else {

@@ -15,6 +15,7 @@ mod ticket;
 mod tracking;
 mod web_key;
 
+use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -79,6 +80,10 @@ impl Nirvana {
         let _ = self.changes.send(DataChanged);
         if !self.listening.load(Ordering::Relaxed)
             && let Err(e) = ipc::send(&self.paths.socket_name, ipc::CHANGED).await
+            && !matches!(
+                e.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+            )
         {
             debug!("change not sent to the listening process: {e}");
         }

@@ -9,30 +9,49 @@ use tracing::warn;
 
 use super::{Nirvana, profile};
 use crate::config::AppConfig;
-use crate::domain::{DataChanged, Listen};
+use crate::domain::{DataChanged, ShowRequested};
 use crate::errors::NirvanaError;
 use crate::ipc;
+use crate::paths::AppPaths;
+use crate::secrets::{StoreFactory, native_store};
 
 impl Nirvana {
-    /// Listens on the change socket of the data directory for changes made
-    /// by other processes. On a change the config is read again from
-    /// `config.toml` and the receivers of [`changes`](Self::changes) get a
-    /// [`DataChanged`].
+    /// Opens the config and database, listening on the change socket of the
+    /// data directory for changes made by other processes. On a change the
+    /// config is read again from `config.toml` and the receivers of
+    /// [`changes`](Self::changes) get a [`DataChanged`]. When another GUI
+    /// starts, the receivers of [`show_requests`](Self::show_requests) get a
+    /// [`ShowRequested`].
     ///
-    /// Returns [`Listen::AlreadyRunning`] if something already listens on the
-    /// socket, such as another GUI or an earlier call. A socket that cannot
-    /// be bound is logged and not listened on.
-    pub async fn listen(self: &Arc<Self>) -> Listen {
-        let name = &self.paths.socket_name;
-        match ipc::bind(name).await {
-            Ok(listener) => {
-                self.listening.store(true, Ordering::Relaxed);
-                tokio::spawn(accept(listener, Arc::downgrade(self)));
+    /// Returns `None` without opening the database if something already
+    /// listens on the socket, such as another GUI, and asks it to show itself.
+    /// A socket that cannot be bound is logged and not listened on.
+    pub async fn listening() -> Result<Option<Arc<Self>>, NirvanaError> {
+        Self::open_listening(AppPaths::resolve()?, native_store()).await
+    }
+
+    pub(super) async fn open_listening(
+        paths: AppPaths,
+        keyring: StoreFactory,
+    ) -> Result<Option<Arc<Self>>, NirvanaError> {
+        tokio::fs::create_dir_all(&paths.data_dir).await?;
+        let listener = match ipc::bind(&paths.socket_name).await {
+            Ok(listener) => Some(listener),
+            Err(_) if ipc::send(&paths.socket_name, ipc::SHOW).await.is_ok() => return Ok(None),
+            Err(e) => {
+                warn!(
+                    "change socket {} unavailable: {e}",
+                    paths.socket_name.display()
+                );
+                None
             }
-            Err(_) if ipc::is_listening(name).await => return Listen::AlreadyRunning,
-            Err(e) => warn!("change socket {} unavailable: {e}", name.display()),
+        };
+        let nirvana = Arc::new(Self::open(paths, keyring).await?);
+        if let Some(listener) = listener {
+            nirvana.listening.store(true, Ordering::Relaxed);
+            tokio::spawn(accept(listener, Arc::downgrade(&nirvana)));
         }
-        Listen::Started
+        Ok(Some(nirvana))
     }
 
     async fn receive(&self, stream: Stream) {
@@ -41,6 +60,8 @@ impl Nirvana {
             if line == ipc::CHANGED {
                 self.reload_config().await;
                 let _ = self.changes.send(DataChanged);
+            } else if line == ipc::SHOW {
+                let _ = self.shows.send(ShowRequested);
             }
         }
     }

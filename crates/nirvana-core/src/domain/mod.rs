@@ -28,15 +28,10 @@ pub use ticket::{Ticket, TicketConnection, TicketPage, TicketSort, TicketTarget}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DataChanged;
 
-/// Returned by [`Nirvana::listen`](crate::Nirvana::listen).
+/// Sent by [`Nirvana::show_requests`](crate::Nirvana::show_requests) when
+/// another GUI started and asked this one to show itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Listen {
-    /// This `Nirvana` listens for changes, or the socket could not be bound.
-    Started,
-    /// Something already listens on the change socket of the data
-    /// directory, such as another GUI.
-    AlreadyRunning,
-}
+pub struct ShowRequested;
 
 /// How [`Nirvana::edit_slot`](crate::Nirvana::edit_slot) changes the stop
 /// of a slot.

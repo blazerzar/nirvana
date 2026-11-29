@@ -4,8 +4,8 @@ use std::time::Duration;
 use iced::advanced::widget::operation::focusable;
 use iced::advanced::widget::{self};
 use iced::{Element, Event, Subscription, Task, event, window};
-use nirvana_core::{DesktopSettings, Listen, Nirvana, NirvanaError};
-use tracing::{error, info, warn};
+use nirvana_core::{DesktopSettings, Nirvana, NirvanaError};
+use tracing::{error, info};
 
 use super::components::LogicalScroll;
 use super::failure::{Failure, chain};
@@ -70,7 +70,8 @@ pub(super) struct Loaded {
 
 #[derive(Clone)]
 pub(super) enum Message {
-    Loaded(Result<Loaded, Arc<NirvanaError>>),
+    /// `None` when another GUI is already running.
+    Loaded(Result<Option<Loaded>, Arc<NirvanaError>>),
     Closed(window::Id),
     Opened(window::Id),
     Rescaled(window::Id, f32),
@@ -96,6 +97,8 @@ pub(super) enum Message {
     Tracking(tracking::Message),
     /// The config or the database changed, here or in another process.
     Changed,
+    /// Another GUI started and asked this one to show itself.
+    Show,
     /// The desktop settings read again after a change.
     SettingsReloaded(DesktopSettings),
     Failed(window::Id, Failure),
@@ -131,7 +134,11 @@ impl Gui {
 
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
         match message {
-            Message::Loaded(Ok(Loaded { nirvana, settings })) => {
+            Message::Loaded(Ok(None)) => {
+                info!("another GUI is already running, showing it instead");
+                return iced::exit();
+            }
+            Message::Loaded(Ok(Some(Loaded { nirvana, settings }))) => {
                 self.appearance.set_theme(
                     settings
                         .as_ref()
@@ -253,10 +260,7 @@ impl Gui {
                 );
                 self.idle_dialog = Some(idle_dialog::Dialog::new(period, running));
                 let open = self.update(Message::OpenModal(Modal::Idle));
-                let focus = self.open_main().then(|window| {
-                    window::minimize(window, false).chain(focus_restored(window, RESTORE_CHECKS))
-                });
-                return Task::batch([open, focus]);
+                return Task::batch([open, self.show_main()]);
             }
             Message::IdleDialog(idle_dialog::Message::Saved(Ok(text))) => {
                 self.idle_dialog = None;
@@ -434,6 +438,7 @@ impl Gui {
                 let settings = reload_settings(nirvana.clone());
                 return Task::batch([profile.map(Message::Profile), settings]);
             }
+            Message::Show => return self.show_main(),
             Message::SettingsReloaded(settings) => {
                 if self.settings.is_available()
                     && let Some(theme) = self.settings.reload(settings)
@@ -503,6 +508,13 @@ impl Gui {
             .map(move |window| Message::Failed(window, failure.clone()))
     }
 
+    /// Opens the main window, or restores and focuses it.
+    fn show_main(&mut self) -> Task<Message> {
+        self.open_main().then(|window| {
+            window::minimize(window, false).chain(focus_restored(window, RESTORE_CHECKS))
+        })
+    }
+
     fn open_main(&mut self) -> Task<window::Id> {
         match self.windows.main() {
             Some(id) => Task::done(id),
@@ -520,12 +532,20 @@ impl Gui {
             self.tracking.subscription().map(Message::Tracking),
             self.idle_subscription(),
             self.changes_subscription(),
+            self.show_subscription(),
         ])
     }
 
     fn changes_subscription(&self) -> Subscription<Message> {
         match &self.nirvana {
             Some(Ok(nirvana)) => changes::subscription(nirvana).map(|()| Message::Changed),
+            _ => Subscription::none(),
+        }
+    }
+
+    fn show_subscription(&self) -> Subscription<Message> {
+        match &self.nirvana {
+            Some(Ok(nirvana)) => changes::show_requests(nirvana).map(|()| Message::Show),
             _ => Subscription::none(),
         }
     }
@@ -619,15 +639,14 @@ fn focus_restored(window: window::Id, checks_left: u8) -> Task<Message> {
     })
 }
 
-async fn load() -> Result<Loaded, NirvanaError> {
-    let nirvana = Arc::new(Nirvana::new().await?);
-    if nirvana.listen().await == Listen::AlreadyRunning {
-        warn!("another GUI is already running");
-    }
-    Ok(Loaded {
+async fn load() -> Result<Option<Loaded>, NirvanaError> {
+    let Some(nirvana) = Nirvana::listening().await? else {
+        return Ok(None);
+    };
+    Ok(Some(Loaded {
         settings: nirvana.desktop_settings().await.ok(),
         nirvana,
-    })
+    }))
 }
 
 /// Reads the desktop settings again. A config that is unavailable keeps the

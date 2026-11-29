@@ -19,6 +19,18 @@ pub(super) fn subscription(nirvana: &Arc<Nirvana>) -> Subscription<()> {
     })
 }
 
+/// Emits when another GUI started and asked this one to show itself.
+pub(super) fn show_requests(nirvana: &Arc<Nirvana>) -> Subscription<()> {
+    Subscription::run_with(Watch(nirvana.clone()), |watch| {
+        stream::unfold(watch.0.show_requests(), |mut shows| async move {
+            match shows.recv().await {
+                Ok(_) | Err(RecvError::Lagged(_)) => Some(((), shows)),
+                Err(RecvError::Closed) => None,
+            }
+        })
+    })
+}
+
 /// Identifies the subscription by the `Nirvana` it watches.
 struct Watch(Arc<Nirvana>);
 

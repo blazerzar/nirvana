@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::Arc;
 
 use nirvana_entity::ticket;
 
@@ -12,6 +13,12 @@ impl Nirvana {
     /// Opens the config and database in `dir`, with an in-memory keyring.
     pub async fn open_in(dir: &Path) -> Result<Self, NirvanaError> {
         Self::open(AppPaths::in_dir(dir), mock_store()).await
+    }
+
+    /// Like [`listening`](Self::listening), with the config and database in
+    /// `dir` and an in-memory keyring.
+    pub async fn listening_in(dir: &Path) -> Result<Option<Arc<Self>>, NirvanaError> {
+        Self::open_listening(AppPaths::in_dir(dir), mock_store()).await
     }
 
     /// Stores the ticket `key` of the connection named `connection` with

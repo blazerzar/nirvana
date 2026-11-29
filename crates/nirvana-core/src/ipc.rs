@@ -13,6 +13,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::time::timeout;
 
 pub(crate) const CHANGED: &str = "changed";
+pub(crate) const SHOW: &str = "show";
 
 const TIMEOUT: Duration = Duration::from_millis(200);
 

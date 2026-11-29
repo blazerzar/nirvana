@@ -24,7 +24,7 @@ use tokio::sync::{RwLock, RwLockReadGuard, RwLockWriteGuard, broadcast};
 use tracing::{debug, warn};
 
 use crate::config::{AppConfig, ConfigError};
-use crate::domain::{Connection, DataChanged};
+use crate::domain::{Connection, DataChanged, ShowRequested};
 use crate::errors::NirvanaError;
 use crate::integration::{self, Integration, IntegrationError};
 use crate::paths::AppPaths;
@@ -38,6 +38,7 @@ pub struct Nirvana {
     keyring: StoreFactory,
     http: Result<reqwest::Client, Arc<reqwest::Error>>,
     changes: broadcast::Sender<DataChanged>,
+    shows: broadcast::Sender<ShowRequested>,
     listening: AtomicBool,
 }
 
@@ -63,6 +64,7 @@ impl Nirvana {
             keyring,
             http,
             changes: broadcast::Sender::new(16),
+            shows: broadcast::Sender::new(1),
             listening: AtomicBool::new(false),
         })
     }
@@ -71,6 +73,12 @@ impl Nirvana {
     /// `Nirvana` that changed the config or the database.
     pub fn changes(&self) -> broadcast::Receiver<DataChanged> {
         self.changes.subscribe()
+    }
+
+    /// Returns a receiver of a [`ShowRequested`] for every GUI that started
+    /// while this `Nirvana` [listens](Self::listen).
+    pub fn show_requests(&self) -> broadcast::Receiver<ShowRequested> {
+        self.shows.subscribe()
     }
 
     /// Tells the receivers of [`changes`](Self::changes) about a write, and

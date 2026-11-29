@@ -13,6 +13,7 @@ use nirvana_core::{
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use settings::Settings;
+use tracing::info;
 
 use crate::web::api::credentials::parse_store;
 use crate::web::api::{Error, Json, Query};
@@ -117,6 +118,12 @@ async fn add(
             settings,
         )
         .await?;
+    info!(
+        name = %connection.model.name,
+        kind = %connection.kind,
+        secret_store = %connection.secret_store,
+        "connection added"
+    );
     Ok((StatusCode::CREATED, Json(connection.into())))
 }
 
@@ -130,7 +137,9 @@ async fn edit(
         host: edit.host,
         identity: edit.identity,
     };
+    let changes = format!("{edit:?}");
     nirvana.edit_connection(&name, edit).await?;
+    info!(%name, %changes, "connection edited");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -142,6 +151,7 @@ async fn delete(
     nirvana
         .delete_connection(&name, delete.with_tickets)
         .await?;
+    info!(%name, with_tickets = delete.with_tickets, "connection deleted");
     Ok(StatusCode::NO_CONTENT)
 }
 

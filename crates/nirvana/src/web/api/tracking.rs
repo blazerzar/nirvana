@@ -5,6 +5,7 @@ use axum::extract::State;
 use axum::routing::{get, post};
 use nirvana_core::{Nirvana, StartResult};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::slots::Slot;
 use crate::web::api::{Error, Json};
@@ -69,6 +70,13 @@ async fn start(
     let result = nirvana
         .start_slot(&start.ticket, start.at, start.connection.as_deref())
         .await?;
+    let slot = &result.started;
+    info!(
+        key = %slot.ticket.ticket_key,
+        slot_id = slot.model.id,
+        started_at = slot.model.started_at,
+        "slot started"
+    );
     Ok(Json(result.into()))
 }
 
@@ -77,6 +85,14 @@ async fn stop(
     stop: Option<Json<At>>,
 ) -> Result<Json<Option<Slot>>, Error> {
     let stopped = nirvana.stop_slot(At::of(stop)).await?;
+    if let Some(slot) = &stopped {
+        info!(
+            key = %slot.ticket.ticket_key,
+            slot_id = slot.model.id,
+            stopped_at = slot.model.stopped_at,
+            "slot stopped"
+        );
+    }
     Ok(Json(stopped.map(Slot::from)))
 }
 
@@ -85,6 +101,12 @@ async fn resume(
     resume: Option<Json<At>>,
 ) -> Result<Json<Slot>, Error> {
     let started = nirvana.resume_slot(At::of(resume)).await?;
+    info!(
+        key = %started.ticket.ticket_key,
+        slot_id = started.model.id,
+        started_at = started.model.started_at,
+        "slot resumed"
+    );
     Ok(Json(started.into()))
 }
 
@@ -93,6 +115,13 @@ async fn switch(
     switch: Option<Json<At>>,
 ) -> Result<Json<Started>, Error> {
     let result = nirvana.switch_slot(At::of(switch)).await?;
+    let slot = &result.started;
+    info!(
+        key = %slot.ticket.ticket_key,
+        slot_id = slot.model.id,
+        started_at = slot.model.started_at,
+        "slot switched"
+    );
     Ok(Json(result.into()))
 }
 

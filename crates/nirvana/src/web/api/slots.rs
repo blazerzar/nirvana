@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use nirvana_core::{Nirvana, PublishState, PublishTarget, SlotTarget, StopChange, TargetState};
 use serde::{Deserialize, Deserializer, Serialize};
+use tracing::info;
 
 use crate::web::api::{Error, Json, Path, Query};
 
@@ -195,6 +196,13 @@ async fn add(
             new.connection.as_deref(),
         )
         .await?;
+    info!(
+        key = %slot.ticket.ticket_key,
+        slot_id = slot.model.id,
+        started_at = new.started_at,
+        stopped_at,
+        "slot added"
+    );
     Ok((StatusCode::CREATED, Json(slot.into())))
 }
 
@@ -247,6 +255,13 @@ async fn edit(
             stopped_at,
         )
         .await?;
+    info!(
+        key = %slot.ticket.ticket_key,
+        slot_id = slot.model.id,
+        started_at = slot.model.started_at,
+        stopped_at = slot.model.stopped_at,
+        "slot edited"
+    );
     Ok(Json(slot.into()))
 }
 
@@ -254,7 +269,9 @@ async fn delete(
     State(nirvana): State<Arc<Nirvana>>,
     Path(id): Path<i64>,
 ) -> Result<StatusCode, Error> {
+    let (slot, state) = nirvana.get_slot(SlotTarget::Id(id)).await?;
     nirvana.delete_slot(id).await?;
+    info!(key = %slot.ticket.ticket_key, slot_id = slot.model.id, ?state, "slot deleted");
     Ok(StatusCode::NO_CONTENT)
 }
 

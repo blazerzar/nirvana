@@ -7,6 +7,7 @@ use axum::routing::{get, post, put};
 use nirvana_core::{Nirvana, SecretLocation, SecretStore};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::{Error, Json};
 
@@ -76,6 +77,7 @@ async fn update(
     Json(update): Json<Update>,
 ) -> Result<StatusCode, Error> {
     nirvana.update_credential(&connection, update.token).await?;
+    info!(name = %connection, "credential updated");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -84,9 +86,9 @@ async fn move_to(
     Path(connection): Path<String>,
     Json(to): Json<Move>,
 ) -> Result<StatusCode, Error> {
-    nirvana
-        .move_credential(&connection, parse_store(&to.to)?)
-        .await?;
+    let to = parse_store(&to.to)?;
+    nirvana.move_credential(&connection, to).await?;
+    info!(name = %connection, %to, "credential moved");
     Ok(StatusCode::NO_CONTENT)
 }
 

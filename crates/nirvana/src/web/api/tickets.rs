@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use nirvana_core::{Nirvana, NirvanaError, TicketConnection, TicketPage, TicketSort, TicketTarget};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::{Error, Json, Path, Query};
 
@@ -132,6 +133,7 @@ async fn load(
     let ticket = nirvana
         .load_ticket(&load.key, load.connection.as_deref())
         .await?;
+    info!(key = %ticket.ticket_key, connection_id = ?ticket.connection_id, "ticket loaded");
     Ok(Json(ticket.into()))
 }
 
@@ -142,6 +144,7 @@ async fn sync(
     let ticket = nirvana
         .sync_ticket(&sync.key, sync.connection.as_deref())
         .await?;
+    info!(key = %ticket.ticket_key, id = ticket.id, "ticket synced");
     Ok(Json(ticket.into()))
 }
 
@@ -154,6 +157,7 @@ async fn delete_by_key(
         connection: delete.connection,
     };
     let ticket = nirvana.delete_ticket(target, delete.with_slots).await?;
+    info!(key = %ticket.ticket_key, id = ticket.id, "ticket deleted");
     Ok(Json(ticket.into()))
 }
 
@@ -165,6 +169,7 @@ async fn delete_by_id(
     let ticket = nirvana
         .delete_ticket(TicketTarget::Id(id), delete.with_slots)
         .await?;
+    info!(key = %ticket.ticket_key, id = ticket.id, "ticket deleted");
     Ok(Json(ticket.into()))
 }
 

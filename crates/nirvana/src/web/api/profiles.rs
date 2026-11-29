@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, patch, post};
 use nirvana_core::{DomainError, Nirvana, NirvanaError};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::{Error, Json};
 
@@ -67,8 +68,10 @@ async fn create(
     Json(new): Json<NewProfile>,
 ) -> Result<(StatusCode, Json<Profile>), Error> {
     let created = nirvana.create_profile(new.name).await?;
+    info!(name = %created.name, "profile created");
     if new.switch {
         nirvana.switch_profile(&created.name).await?;
+        info!(name = %created.name, "profile switched");
     }
     let profile = Profile {
         name: created.name,
@@ -82,6 +85,9 @@ async fn switch(
     Path(name): Path<String>,
 ) -> Result<Json<Switched>, Error> {
     let switched = nirvana.switch_profile(&name).await?;
+    if switched {
+        info!(%name, "profile switched");
+    }
     Ok(Json(Switched { switched }))
 }
 
@@ -90,7 +96,8 @@ async fn rename(
     Path(name): Path<String>,
     Json(rename): Json<Rename>,
 ) -> Result<StatusCode, Error> {
-    nirvana.rename_profile(&name, rename.name).await?;
+    nirvana.rename_profile(&name, rename.name.clone()).await?;
+    info!(%name, new_name = %rename.name, "profile renamed");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -99,6 +106,10 @@ async fn delete(
     Path(name): Path<String>,
 ) -> Result<Json<Deleted>, Error> {
     let active = nirvana.delete_profile(&name).await?;
+    info!(%name, "profile deleted");
+    if let Some(active) = &active {
+        info!(name = %active, "profile switched");
+    }
     Ok(Json(Deleted { active }))
 }
 

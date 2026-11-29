@@ -5,6 +5,7 @@ use axum::extract::State;
 use axum::routing::post;
 use nirvana_core::{Nirvana, PublishFailure, PublishResult};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::slots::Slot;
 use crate::web::api::{Error, Json};
@@ -64,6 +65,13 @@ async fn publish(
             publish.retry,
         )
         .await?;
+    info!(
+        published = result.published.len(),
+        failed = result.failed.len(),
+        target = ?publish.target,
+        retry = publish.retry,
+        "slots published"
+    );
     Ok(Json(result.into()))
 }
 

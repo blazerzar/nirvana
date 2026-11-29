@@ -6,6 +6,7 @@ use axum::http::StatusCode;
 use axum::routing::get;
 use nirvana_core::{JiraSettingsEdit, LinearSettingsEdit, Nirvana, SettingsEdit};
 use serde::{Deserialize, Serialize};
+use tracing::info;
 
 use crate::web::api::{Error, Json};
 
@@ -57,6 +58,11 @@ async fn edit(
         }
     };
     nirvana.edit_connection_settings(&name, edit).await?;
+    for (key, value) in [("publish", publish), ("squash", squash)] {
+        if let Some(value) = value {
+            info!(connection = %name, %key, %value, "connection setting changed");
+        }
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -13,6 +13,7 @@ pub(crate) mod test_service;
 mod testing;
 mod ticket;
 mod tracking;
+mod web_key;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

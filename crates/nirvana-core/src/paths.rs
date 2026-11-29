@@ -50,6 +50,7 @@ pub struct AppPaths {
     pub config_file: PathBuf,
     pub db_file: PathBuf,
     pub log_file: PathBuf,
+    pub web_key_file: PathBuf,
     pub socket_name: OsString,
     pub is_dev: bool,
 }
@@ -95,6 +96,7 @@ impl AppPaths {
         let config_file = config_dir.join("config.toml");
         let db_file = data_dir.join("nirvana.db");
         let log_file = log_dir.join("nirvana.log");
+        let web_key_file = data_dir.join("web.key");
         let socket_name = socket_name(&data_dir);
 
         Ok(Self {
@@ -104,6 +106,7 @@ impl AppPaths {
             config_file,
             db_file,
             log_file,
+            web_key_file,
             socket_name,
             is_dev,
         })
@@ -191,6 +194,7 @@ impl AppPaths {
             config_file: dir.join("config.toml"),
             db_file: dir.join("nirvana.db"),
             log_file: dir.join("nirvana.log"),
+            web_key_file: dir.join("web.key"),
             socket_name: socket_name(dir),
             is_dev: true,
         }
@@ -244,6 +248,7 @@ mod tests {
         assert_eq!(paths.config_file, exe_dir.join("config.toml"));
         assert_eq!(paths.db_file, exe_dir.join("nirvana.db"));
         assert_eq!(paths.log_file, exe_dir.join("nirvana.log"));
+        assert_eq!(paths.web_key_file, exe_dir.join("web.key"));
         assert_eq!(paths.socket_name, socket_name(&exe_dir));
     }
 
@@ -274,6 +279,7 @@ mod tests {
         assert_eq!(paths.config_file, dirs.config_dir().join("config.toml"));
         assert_eq!(paths.db_file, dirs.data_dir().join("nirvana.db"));
         assert_eq!(paths.log_file, paths.log_dir.join("nirvana.log"));
+        assert_eq!(paths.web_key_file, dirs.data_dir().join("web.key"));
         assert_eq!(paths.socket_name, socket_name(dirs.data_dir()));
     }
 
@@ -327,6 +333,7 @@ mod tests {
         );
         assert_eq!(paths.db_file, PathBuf::from("/override/data/nirvana.db"));
         assert_eq!(paths.log_file, PathBuf::from("/override/log/nirvana.log"));
+        assert_eq!(paths.web_key_file, PathBuf::from("/override/data/web.key"));
         assert_eq!(paths.socket_name, socket_name(Path::new("/override/data")));
     }
 

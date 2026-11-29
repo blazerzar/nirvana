@@ -22,6 +22,14 @@ pub enum TicketTarget {
     Id(i64),
 }
 
+/// A page of a ticket listing: at most `limit` tickets after skipping
+/// `offset` of them.
+#[derive(Clone, Copy, Debug)]
+pub struct TicketPage {
+    pub limit: u64,
+    pub offset: u64,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub enum TicketSort {
     Key,

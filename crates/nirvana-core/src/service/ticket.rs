@@ -8,12 +8,12 @@ use nirvana_entity::{connection, slot, ticket};
 use sea_orm::sea_query::{Func, NullOrdering, OnConflict, Order};
 use sea_orm::{
     ActiveModelTrait, ConnectionTrait, EntityTrait, IntoSimpleExpr, PaginatorTrait, QueryFilter,
-    QueryOrder, Set, TransactionTrait,
+    QueryOrder, QuerySelect, Set, TransactionTrait,
 };
 use tokio::task::JoinSet;
 use tracing::{debug, warn};
 
-use crate::domain::{Connection, TicketConnection, TicketSort, TicketTarget};
+use crate::domain::{Connection, TicketConnection, TicketPage, TicketSort, TicketTarget};
 use crate::errors::{DomainError, NirvanaError};
 use crate::integration::{Integration, IntegrationError, IssueInfo};
 use crate::secrets::read_credential;
@@ -38,6 +38,24 @@ impl Nirvana {
         connection: TicketConnection,
         sort: TicketSort,
     ) -> Result<Vec<(ticket::Model, Option<connection::Model>)>, NirvanaError> {
+        self.list_tickets_paginate(connection, sort, None)
+            .await
+            .map(|(tickets, _)| tickets)
+    }
+
+    /// Returns the tickets like [`Nirvana::list_tickets`], only the `page`
+    /// of them when it is given, and the number of all listed tickets.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no profile is active, the config is unavailable,
+    /// the connection does not exist or a database query fails.
+    pub async fn list_tickets_paginate(
+        &self,
+        connection: TicketConnection,
+        sort: TicketSort,
+        page: Option<TicketPage>,
+    ) -> Result<(Vec<(ticket::Model, Option<connection::Model>)>, u64), NirvanaError> {
         let profile = self.find_active_profile().await?;
         let query = ticket::Entity::find()
             .find_also_related(ConnectionEntity)
@@ -66,11 +84,17 @@ impl Nirvana {
             TicketSort::LastWorked => query,
             TicketSort::Synced => query.order_by_desc(ticket::COLUMN.synced_at),
         };
-        Ok(query
+        let txn = self.db.begin().await?;
+        let total = query.clone().count(&txn).await?;
+        let tickets = query
             .order_by_desc(ticket::COLUMN.last_worked_at)
             .order_by_asc(ticket::COLUMN.id)
-            .all(&self.db)
-            .await?)
+            .limit(page.map(|page| page.limit))
+            .offset(page.map(|page| page.offset))
+            .all(&txn)
+            .await?;
+        txn.commit().await?;
+        Ok((tickets, total))
     }
 
     /// Fetches the ticket `key` from the connection named `connection`, or
@@ -418,6 +442,52 @@ mod tests {
                 keys,
                 "{sort:?}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn list_tickets_paginate_returns_a_page_of_the_sorted_tickets() {
+        let service = TestService::new(&[]).await;
+        for number in 1..=52 {
+            service
+                .seed_ticket(&format!("NIR-{number:02}"), "Ticket", number, 0)
+                .await;
+        }
+        let keys = |numbers: &mut dyn Iterator<Item = i64>, offset| -> Vec<String> {
+            numbers
+                .skip(offset)
+                .take(10)
+                .map(|number| format!("NIR-{number:02}"))
+                .collect()
+        };
+
+        for (sort, offset) in [
+            (TicketSort::LastWorked, 0),
+            (TicketSort::LastWorked, 10),
+            (TicketSort::LastWorked, 50),
+            (TicketSort::LastWorked, 60),
+            (TicketSort::Key, 0),
+            (TicketSort::Key, 20),
+            (TicketSort::Key, 50),
+        ] {
+            let page = TicketPage {
+                limit: 10,
+                offset: offset as u64,
+            };
+            let (tickets, total) = service
+                .list_tickets_paginate(TicketConnection::Any, sort, Some(page))
+                .await
+                .unwrap();
+            assert_eq!(total, 52, "{sort:?} {page:?}");
+            let page_keys: Vec<_> = tickets
+                .into_iter()
+                .map(|(ticket, _)| ticket.ticket_key)
+                .collect();
+            let expected = match sort {
+                TicketSort::Key => keys(&mut (1..=52), offset),
+                _ => keys(&mut (1..=52).rev(), offset),
+            };
+            assert_eq!(page_keys, expected, "{sort:?} {page:?}");
         }
     }
 

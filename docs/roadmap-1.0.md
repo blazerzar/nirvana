@@ -307,6 +307,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Tracking endpoints: status, start, stop, resume, switch.
 - [x] Slot endpoints: list, add, show, edit, delete.
 - [x] Ticket endpoints: list, load, sync, delete.
+- [x] Ticket list pagination with `limit` and `offset`.
 - [x] Publish endpoint.
 - [x] Core: `edit_slot` takes a duration and computes the stop from the
       start read inside the edit transaction, so CLI and web do not read
@@ -319,7 +320,8 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Axum server bound to 127.0.0.1, Host and Origin checks, never return tokens.
 - [x] Default port 5167, configurable.
 - [ ] Core: web key in `web.key` in the data dir (`0600`), created when
-      missing, and `nirvana key [--rotate]` (implementation guide §3 #36).
+      missing, and `nirvana serve --key` and `--rotate-key` (implementation
+      guide §3 #36).
 - [ ] Require the web key on `/api`, GUI and `nirvana serve` open the web
       with `#key=`, pages keep it in `localStorage`.
 

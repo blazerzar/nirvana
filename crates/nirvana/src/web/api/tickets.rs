@@ -4,7 +4,7 @@ use axum::Router;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
-use nirvana_core::{Nirvana, NirvanaError, TicketConnection, TicketSort, TicketTarget};
+use nirvana_core::{Nirvana, NirvanaError, TicketConnection, TicketPage, TicketSort, TicketTarget};
 use serde::{Deserialize, Serialize};
 
 use crate::web::api::{Error, Json, Path, Query};
@@ -47,12 +47,22 @@ struct ListedTicket {
     connection: Option<String>,
 }
 
+/// A page of a ticket listing with the number of all listed tickets.
+#[derive(Serialize)]
+struct TicketList {
+    tickets: Vec<ListedTicket>,
+    total: u64,
+}
+
 #[derive(Deserialize)]
 struct List {
     connection: Option<String>,
     #[serde(default)]
     no_connection: bool,
     sort: Option<String>,
+    limit: Option<u64>,
+    #[serde(default)]
+    offset: u64,
 }
 
 #[derive(Deserialize)]
@@ -79,7 +89,7 @@ struct DeleteById {
 async fn list(
     State(nirvana): State<Arc<Nirvana>>,
     Query(list): Query<List>,
-) -> Result<Json<Vec<ListedTicket>>, Error> {
+) -> Result<Json<TicketList>, Error> {
     let connection = match (list.connection, list.no_connection) {
         (Some(_), true) => {
             return Err(Error::new(
@@ -95,16 +105,24 @@ async fn list(
         Some(sort) => sort.parse().map_err(NirvanaError::from)?,
         None => TicketSort::default(),
     };
-    let tickets = nirvana
-        .list_tickets(connection, sort)
-        .await?
+    let page = match (list.limit, list.offset) {
+        (Some(limit), offset) => Some(TicketPage { limit, offset }),
+        (None, 0) => None,
+        (None, _) => {
+            return Err(Error::new(StatusCode::BAD_REQUEST, "offset requires limit"));
+        }
+    };
+    let (tickets, total) = nirvana
+        .list_tickets_paginate(connection, sort, page)
+        .await?;
+    let tickets = tickets
         .into_iter()
         .map(|(ticket, connection)| ListedTicket {
             ticket: ticket.into(),
             connection: connection.map(|connection| connection.name),
         })
         .collect();
-    Ok(Json(tickets))
+    Ok(Json(TicketList { tickets, total }))
 }
 
 async fn load(
@@ -159,7 +177,7 @@ mod tests {
     use crate::web::testing::TestServer;
 
     fn keys(tickets: &Value) -> Vec<&str> {
-        tickets
+        tickets["tickets"]
             .as_array()
             .unwrap()
             .iter()
@@ -179,7 +197,7 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(keys(&tickets), ["NIR-2", "NIR-1"]);
         assert_eq!(
-            tickets[0],
+            tickets["tickets"][0],
             json!({
                 "id": connected.id,
                 "key": "NIR-2",
@@ -190,7 +208,8 @@ mod tests {
                 "synced_at": 0,
             })
         );
-        assert_eq!(tickets[1]["connection"], Value::Null);
+        assert_eq!(tickets["tickets"][1]["connection"], Value::Null);
+        assert_eq!(tickets["total"], 2);
 
         let (_, by_key) = server.get("/api/tickets?sort=key").await;
         assert_eq!(keys(&by_key), ["NIR-1", "NIR-2"]);
@@ -208,6 +227,48 @@ mod tests {
             .get("/api/tickets?connection=x&no_connection=true")
             .await;
         assert_eq!(both, StatusCode::BAD_REQUEST);
+
+        let (paged, page) = server.get("/api/tickets?limit=1&offset=1").await;
+        assert_eq!(paged, StatusCode::OK);
+        assert_eq!(keys(&page), ["NIR-1"]);
+        assert_eq!(page["total"], 2);
+
+        let (offset_only, _) = server.get("/api/tickets?offset=1").await;
+        assert_eq!(offset_only, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn pages_through_all_tickets() {
+        let server = TestServer::new(&[]).await;
+        for number in 1..=52 {
+            server
+                .seed_ticket(&format!("NIR-{number}"), "Ticket", number, 0)
+                .await;
+        }
+
+        for (offset, first, len) in [
+            (0, 52, 10),
+            (10, 42, 10),
+            (20, 32, 10),
+            (30, 22, 10),
+            (40, 12, 10),
+            (50, 2, 2),
+        ] {
+            let (status, page) = server
+                .get(&format!("/api/tickets?limit=10&offset={offset}"))
+                .await;
+            assert_eq!(status, StatusCode::OK);
+            let expected: Vec<_> = (0..len)
+                .map(|index| format!("NIR-{}", first - index))
+                .collect();
+            assert_eq!(keys(&page), expected, "offset {offset}");
+            assert_eq!(page["total"], 52);
+        }
+
+        let (status, past_end) = server.get("/api/tickets?limit=10&offset=60").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(keys(&past_end).is_empty());
+        assert_eq!(past_end["total"], 52);
     }
 
     #[tokio::test]
@@ -291,8 +352,8 @@ mod tests {
         assert_eq!(ticket["key"], "NIR-1");
 
         let (_, tickets) = server.get("/api/tickets").await;
-        assert_eq!(tickets[0]["connection"], Linear.name());
-        assert_eq!(tickets.as_array().unwrap().len(), 1);
+        assert_eq!(keys(&tickets), ["NIR-1"]);
+        assert_eq!(tickets["tickets"][0]["connection"], Linear.name());
 
         let (no_key, error) = server.delete("/api/tickets").await;
         assert_eq!(no_key, StatusCode::BAD_REQUEST);

@@ -33,6 +33,14 @@ pub(super) fn ConnectionFields(storages: &'static [(&'static str, &'static str)]
             "saved in plain text in the database."
         </p>
         <div class="section-label">"connection settings"</div>
+        <ConnectionSettings />
+    }
+}
+
+/// The settings toggles of a Jira or Linear connection.
+#[component]
+pub(super) fn ConnectionSettings() -> impl IntoView {
+    view! {
         <template x-if="jira">
             <div>
                 <JiraSettings />
@@ -44,6 +52,7 @@ pub(super) fn ConnectionFields(storages: &'static [(&'static str, &'static str)]
             </div>
         </template>
     }
+    .into_any()
 }
 
 #[component]
@@ -96,6 +105,7 @@ fn LinearFields(storages: &'static [(&'static str, &'static str)]) -> impl IntoV
     }
 }
 
+/// The publish and squash toggles of a Jira connection, ignoring clicks while `busy`.
 #[component]
 fn JiraSettings() -> impl IntoView {
     view! {
@@ -103,16 +113,19 @@ fn JiraSettings() -> impl IntoView {
             label="publish worklogs to Jira"
             sub="off: logs stay local. ticket names still sync from this connection."
             model="publish"
+            busy="busy"
         />
         <Toggle
             label="squash worklogs"
             sub="one worklog per ticket per day instead of one per slot."
             model="squash"
             disabled="!publish"
+            busy="busy"
         />
     }
 }
 
+/// The publish and squash toggles of a Linear connection, ignoring clicks while `busy`.
 #[component]
 fn LinearSettings() -> impl IntoView {
     view! {
@@ -120,12 +133,14 @@ fn LinearSettings() -> impl IntoView {
             label="publish time to Linear"
             sub="Linear has no worklogs, so time is posted as a comment on the issue. off: ticket names only."
             model="publish"
+            busy="busy"
         />
         <Toggle
             label="squash comments"
             sub="one comment per ticket per day instead of one per slot."
             model="squash"
             disabled="!publish"
+            busy="busy"
         />
     }
 }

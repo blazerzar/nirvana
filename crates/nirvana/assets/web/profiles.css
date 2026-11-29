@@ -174,14 +174,55 @@
 }
 
 .connection {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--space-200);
-  padding: var(--space-150) var(--space-200);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--bg-raised);
+}
+
+.connection.open {
+  border-color: var(--border-accent);
+}
+
+.connection-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-200);
+  padding: var(--space-150) var(--space-200);
+}
+
+.connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-075);
+}
+
+.connection-test {
+  margin: 0 var(--space-200) var(--space-150);
+  padding: var(--space-100) var(--space-150);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.connection-test > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-100);
+}
+
+.connection-test .success {
+  color: var(--status-success);
+}
+
+.connection-test .danger {
+  color: var(--status-danger);
+}
+
+.connection-settings {
+  padding: 0 var(--space-200) var(--space-050) var(--space-400);
 }
 
 .connection-name {

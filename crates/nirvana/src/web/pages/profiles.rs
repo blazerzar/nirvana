@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 
-use crate::web::pages::ui::{Button, Field, Input, Modal, Overlay, PageHead};
+use crate::web::pages::connection::ConnectionSettings;
+use crate::web::pages::ui::{Button, Field, Input, Modal, Overlay, PageHead, Toggle};
 
 const DELETE_HINT: &str =
     "`removes ${viewing}'s slots, tickets and connections from this machine.`";
@@ -13,6 +14,7 @@ pub(super) fn Profiles() -> impl IntoView {
             x-data="profiles"
             x-on:profile-created="created($event.detail.name)"
             x-on:profile-deleted="deleted"
+            x-on:connection-removed="removed"
         >
             <PageHead
                 title="Profiles"
@@ -27,6 +29,7 @@ pub(super) fn Profiles() -> impl IntoView {
             </div>
             <NewProfile />
             <DeleteProfile />
+            <RemoveConnection />
         </div>
     }
 }
@@ -66,8 +69,7 @@ fn ProfileDetail() -> impl IntoView {
                     <Button
                         label="switch to this profile"
                         primary=true
-                        disabled="busy"
-                        click="switchTo(viewing)"
+                        click="busy || switchTo(viewing)"
                     />
                 </template>
             </div>
@@ -95,27 +97,131 @@ fn Connections() -> impl IntoView {
                 " stay local until you add one."
             </p>
             <div class="connections">
-                <template x-for="connection in connections ?? []" x-bind:key="connection.name">
-                    <div class="connection">
-                        <span class="connection-name">
-                            <b x-text="connection.name"></b>
-                            <span class="provider-tag" x-text="provider(connection)"></span>
-                        </span>
-                        <span class="connection-info">
-                            <span class="connection-sign-in" x-text="signIn(connection)"></span>
-                            <span class="connection-meta">
-                                <span x-text="mode(connection)"></span>
-                                <span
-                                    class="connection-warning"
-                                    x-show="connection.storage === 'plaintext'"
-                                    x-text="`· ${secret(connection)} in plain text`"
-                                ></span>
-                            </span>
-                        </span>
-                    </div>
+                <template
+                    x-for="connection in connections ?? []"
+                    x-bind:key="`${viewing}/${connection.name}`"
+                >
+                    <ConnectionCard />
                 </template>
             </div>
         </div>
+    }
+}
+
+#[component]
+fn ConnectionCard() -> impl IntoView {
+    view! {
+        <div
+            class="connection"
+            x-bind:class="{ open }"
+            x-data="connectionCard(connection)"
+        >
+            <div class="connection-row">
+                <ConnectionSummary />
+                <template x-if="viewed?.active">
+                    <ConnectionActions />
+                </template>
+            </div>
+            <ConnectionTest />
+            <template x-if="open && viewed?.active">
+                <div class="connection-settings">
+                    <ConnectionSettings />
+                    <p class="field-error" x-cloak x-show="saveError" x-text="saveError"></p>
+                </div>
+            </template>
+        </div>
+    }
+    .into_any()
+}
+
+#[component]
+fn ConnectionSummary() -> impl IntoView {
+    view! {
+        <span class="connection-name">
+            <b x-text="connection.name"></b>
+            <span class="provider-tag" x-text="provider(connection)"></span>
+        </span>
+        <span class="connection-info">
+            <span class="connection-sign-in" x-text="signIn(connection)"></span>
+            <span class="connection-meta">
+                <span x-text="mode(connection)"></span>
+                <span
+                    class="connection-warning"
+                    x-show="connection.storage === 'plaintext'"
+                    x-text="`· ${secret(connection)} in plain text`"
+                ></span>
+            </span>
+        </span>
+    }
+}
+
+#[component]
+fn ConnectionActions() -> impl IntoView {
+    view! {
+        <span class="connection-actions">
+            <Button
+                label="settings ▾"
+                text="open ? 'settings ▴' : 'settings ▾'"
+                click="open = !open"
+            />
+            <Button
+                label="test"
+                text="test === 'testing' ? 'testing…' : 'test'"
+                disabled="test === 'testing'"
+                click="runTest"
+            />
+            <Button label="remove" click="busy || loading || (removing = connection.name)" />
+        </span>
+    }
+}
+
+#[component]
+fn ConnectionTest() -> impl IntoView {
+    view! {
+        <div class="connection-test" x-cloak x-show="test !== null">
+            <span x-show="test === 'testing'">
+                <span class="pulse"></span>
+                <span x-text="`testing ${connection.host} · signing in…`"></span>
+            </span>
+            <span class="success" x-show="test === 'ok'" x-text="`✓ connected · ${ms} ms`"></span>
+            <span class="danger" x-show="test === 'fail'" x-text="`× ${testError}`"></span>
+        </div>
+    }
+}
+
+#[component]
+fn RemoveConnection() -> impl IntoView {
+    view! {
+        <Overlay
+            show="removing !== null"
+            data="removeConnection(removing)"
+            close="removing = null"
+        >
+            <form x-on:submit.prevent="busy || submit()">
+                <Modal
+                    title="remove connection?"
+                    title_text="`remove ${name}?`"
+                    sub="its token is removed from this machine."
+                    close="busy || (removing = null)"
+                    footer=view! {
+                        <Button label="cancel" click="busy || (removing = null)" />
+                        <Button
+                            label="remove connection"
+                            primary=true
+                            danger=true
+                            submit=true
+                        />
+                    }
+                >
+                    <Toggle
+                        label="also delete its tickets"
+                        sub="with their slots. otherwise the tickets stay without a connection."
+                        model="withTickets"
+                    />
+                    <p class="field-error" x-cloak x-show="error" x-text="error"></p>
+                </Modal>
+            </form>
+        </Overlay>
     }
 }
 
@@ -127,19 +233,18 @@ fn NewProfile() -> impl IntoView {
             data="profileForm({ switch: true })"
             close="creating = false"
         >
-            <form x-on:submit.prevent="submit">
+            <form x-on:submit.prevent="busy || submit()">
                 <Modal
                     title="new profile"
                     sub="a separate set of slots, connections and settings."
-                    close="creating = false"
-                    disabled="busy"
+                    close="busy || (creating = false)"
                     footer=view! {
-                        <Button label="cancel" disabled="busy" click="creating = false" />
+                        <Button label="cancel" click="busy || (creating = false)" />
                         <Button
                             label="create profile"
                             primary=true
                             submit=true
-                            disabled="!valid || busy"
+                            disabled="!valid"
                         />
                     }
                 >
@@ -156,21 +261,20 @@ fn NewProfile() -> impl IntoView {
 fn DeleteProfile() -> impl IntoView {
     view! {
         <Overlay show="deleting" data="deleteProfile(viewing)" close="deleting = false">
-            <form x-on:submit.prevent="submit">
+            <form x-on:submit.prevent="busy || submit()">
                 <Modal
                     title="delete profile?"
                     title_text="`delete ${name}?`"
                     sub="this can't be undone."
-                    close="deleting = false"
-                    disabled="busy"
+                    close="busy || (deleting = false)"
                     footer=view! {
-                        <Button label="cancel" disabled="busy" click="deleting = false" />
+                        <Button label="cancel" click="busy || (deleting = false)" />
                         <Button
                             label="delete profile"
                             primary=true
                             danger=true
                             submit=true
-                            disabled="!confirmed || busy"
+                            disabled="!confirmed"
                         />
                     }
                 >

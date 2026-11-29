@@ -33,6 +33,7 @@ document.addEventListener("alpine:init", () => {
     views: 0,
     creating: false,
     deleting: false,
+    removing: null,
 
     async init() {
       const title = document.title;
@@ -179,6 +180,12 @@ document.addEventListener("alpine:init", () => {
       await this.load(null);
     },
 
+    /** Closes the remove modal and loads the connections again. */
+    async removed() {
+      this.removing = null;
+      await this.view(this.viewing);
+    },
+
     async switchTo(name) {
       this.busy = true;
       this.error = null;
@@ -223,6 +230,112 @@ document.addEventListener("alpine:init", () => {
           return;
         }
         this.$dispatch("profile-deleted");
+      } catch (error) {
+        this.error = error.message;
+      } finally {
+        this.busy = false;
+      }
+    },
+  }));
+
+  Alpine.data("connectionCard", (connection) => ({
+    open: false,
+    test: null,
+    ms: null,
+    testError: null,
+    saveError: null,
+    busy: false,
+    publish: connection.settings.publish,
+    squash: connection.settings.squash,
+
+    init() {
+      this.$watch("settings", (settings) => this.save(settings));
+    },
+
+    get jira() {
+      return this.connection.kind !== "linear";
+    },
+
+    get settings() {
+      return { publish: this.publish, squash: this.publish && this.squash };
+    },
+
+    path(suffix = "") {
+      return `/connections/${encodeURIComponent(this.connection.name)}${suffix}`;
+    },
+
+    async runTest() {
+      this.test = "testing";
+      this.testError = null;
+      const started = performance.now();
+      let error = null;
+      try {
+        const response = await api("POST", this.path("/test"));
+        if (!response.ok) {
+          error = (await response.json()).error;
+        }
+      } catch (failure) {
+        error = failure.message;
+      }
+      this.ms = Math.round(performance.now() - started);
+      this.test = error === null ? "ok" : "fail";
+      this.testError = error;
+    },
+
+    /**
+     * Saves `settings`, or shows the saved ones again when it fails. The
+     * toggles ignore clicks while it saves.
+     */
+    async save(settings) {
+      const saved = this.connection.settings;
+      if (
+        settings.publish === saved.publish &&
+        settings.squash === saved.squash
+      ) {
+        return;
+      }
+      this.busy = true;
+      this.saveError = null;
+      let error = null;
+      try {
+        const response = await api("PATCH", this.path("/settings"), settings);
+        if (!response.ok) {
+          error = (await response.json()).error;
+        }
+      } catch (failure) {
+        error = failure.message;
+      }
+      this.busy = false;
+      if (error === null) {
+        this.connection.settings = settings;
+        this.squash = settings.squash;
+        return;
+      }
+      this.saveError = error;
+      this.publish = saved.publish;
+      this.squash = saved.squash;
+    },
+  }));
+
+  Alpine.data("removeConnection", (name) => ({
+    name,
+    withTickets: false,
+    error: null,
+    busy: false,
+
+    async submit() {
+      this.busy = true;
+      this.error = null;
+      try {
+        const response = await api(
+          "DELETE",
+          `/connections/${encodeURIComponent(this.name)}?with_tickets=${this.withTickets}`,
+        );
+        if (!response.ok) {
+          this.error = (await response.json()).error;
+          return;
+        }
+        this.$dispatch("connection-removed");
       } catch (error) {
         this.error = error.message;
       } finally {

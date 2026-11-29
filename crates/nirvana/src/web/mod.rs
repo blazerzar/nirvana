@@ -324,6 +324,14 @@ mod tests {
                 html.contains(r#"x-for="connection in connections ?? []""#),
                 "{html}"
             );
+            assert!(
+                html.contains(r#"x-data="connectionCard(connection)""#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"x-data="removeConnection(removing)""#),
+                "{html}"
+            );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="!$store.auth.missing">"#),

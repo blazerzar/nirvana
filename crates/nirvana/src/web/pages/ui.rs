@@ -69,8 +69,7 @@ pub(super) fn Overlay(
 
 /// A card with a title, a subtitle, a body and a footer of actions. The
 /// optional `title_text` expression replaces the title. With `close`, a ×
-/// button in the head runs that expression, disabled while the `disabled`
-/// expression is true.
+/// button in the head runs that expression.
 #[component]
 pub(super) fn Modal(
     title: &'static str,
@@ -78,7 +77,6 @@ pub(super) fn Modal(
     footer: impl IntoView + 'static,
     #[prop(optional)] title_text: Option<&'static str>,
     #[prop(optional)] close: Option<&'static str>,
-    #[prop(optional)] disabled: Option<&'static str>,
     children: Children,
 ) -> impl IntoView {
     view! {
@@ -93,7 +91,7 @@ pub(super) fn Modal(
                 {close.map(|close| {
                     view! {
                         <button class="modal-close" type="button" aria-label="close"
-                            x-on:click=close x-bind:disabled=disabled
+                            x-on:click=close
                         >
                             "×"
                         </button>
@@ -208,13 +206,15 @@ pub(super) fn Seg(
 }
 
 /// A setting with a label, a description and a switch bound to the `model`
-/// expression, disabled while the `disabled` expression is true.
+/// expression, disabled while the `disabled` expression is true. While the
+/// `busy` expression is true, the switch ignores clicks.
 #[component]
 pub(super) fn Toggle(
     label: &'static str,
     sub: &'static str,
     model: &'static str,
     #[prop(optional)] disabled: Option<&'static str>,
+    #[prop(optional)] busy: Option<&'static str>,
 ) -> impl IntoView {
     view! {
         <label class="toggle-row">
@@ -222,12 +222,19 @@ pub(super) fn Toggle(
                 <span class="toggle-label">{label}</span>
                 <span class="toggle-sub">{sub}</span>
             </span>
-            <input class="toggle" type="checkbox" x-model=model x-bind:disabled=disabled />
+            <input
+                class="toggle"
+                type="checkbox"
+                x-model=model
+                x-bind:disabled=disabled
+                x-on:click=busy.map(|busy| format!("{busy} && $event.preventDefault()"))
+            />
         </label>
     }
 }
 
-/// A button, primary or for a destructive action, disabled while the `disabled` expression is true, that runs the
+/// A button, primary or for a destructive action, labelled by the optional
+/// `text` expression, disabled while the `disabled` expression is true, that runs the
 /// `click` expression.
 #[component]
 pub(super) fn Button(
@@ -237,6 +244,7 @@ pub(super) fn Button(
     #[prop(optional)] submit: bool,
     #[prop(optional)] disabled: Option<&'static str>,
     #[prop(optional)] click: Option<&'static str>,
+    #[prop(optional)] text: Option<&'static str>,
 ) -> impl IntoView {
     view! {
         <button
@@ -246,6 +254,7 @@ pub(super) fn Button(
             type=if submit { "submit" } else { "button" }
             x-bind:disabled=disabled
             x-on:click=click
+            x-text=text
         >
             {label}
         </button>

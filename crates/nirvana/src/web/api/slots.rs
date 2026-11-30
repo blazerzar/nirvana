@@ -13,6 +13,7 @@ use crate::web::api::{Error, Json, Path, Query};
 pub(super) fn router() -> Router<Arc<Nirvana>> {
     Router::new()
         .route("/slots", get(list).post(add))
+        .route("/slots/unpublished", get(unpublished))
         .route("/slots/{id}", get(show).patch(edit).delete(delete))
         .route("/slots/at/{time}", get(show_at))
 }
@@ -103,6 +104,14 @@ fn publish_state(state: PublishState) -> &'static str {
     }
 }
 
+/// The number and the summed seconds of the stopped slots that are not
+/// published.
+#[derive(Serialize)]
+struct Unpublished {
+    slots: u64,
+    seconds: i64,
+}
+
 #[derive(Deserialize)]
 struct List {
     from: i64,
@@ -171,6 +180,14 @@ async fn list(
         })
         .collect();
     Ok(Json(slots))
+}
+
+async fn unpublished(State(nirvana): State<Arc<Nirvana>>) -> Result<Json<Unpublished>, Error> {
+    let summary = nirvana.unpublished_summary().await?;
+    Ok(Json(Unpublished {
+        slots: summary.slots,
+        seconds: summary.seconds,
+    }))
 }
 
 async fn add(
@@ -368,6 +385,38 @@ mod tests {
                 StatusCode::BAD_REQUEST,
                 json!({ "error": "to must be after from" })
             )
+        );
+    }
+
+    #[tokio::test]
+    async fn sums_unpublished_slots() {
+        let server = server_with_tickets(&[]).await;
+        let ticket = server.seed_ticket("NIR-1", "First", 0, 0).await;
+        let published = server
+            .seed_slot(&ticket, hours_ago(6), Some(hours_ago(5)))
+            .await;
+        server
+            .seed_publish_entry(
+                &published,
+                TestConnection::Linear,
+                Some(hours_ago(1)),
+                None,
+                hours_ago(1),
+            )
+            .await;
+        server
+            .seed_slot(&ticket, hours_ago(5), Some(hours_ago(4)))
+            .await;
+        server
+            .seed_slot(&ticket, hours_ago(3), Some(hours_ago(1)))
+            .await;
+        server.seed_slot(&ticket, hours_ago(1), None).await;
+
+        let response = server.get("/api/slots/unpublished").await;
+
+        assert_eq!(
+            response,
+            (StatusCode::OK, json!({ "slots": 2, "seconds": 3 * HOUR }))
         );
     }
 

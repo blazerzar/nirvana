@@ -55,14 +55,15 @@ pub(super) async fn home() -> Html<String> {
     page("Nirvana", &[], &[], view! { <Shell /> })
 }
 
-pub(super) async fn profiles() -> Html<String> {
+pub(super) async fn profiles(State(nirvana): State<Arc<Nirvana>>) -> Html<String> {
+    let keyring = nirvana.keyring_status().await.is_ok();
     page(
         "Profiles",
         &["/profiles.css"],
         &["/profiles.js"],
         view! {
             <Shell current=PROFILES>
-                <Profiles />
+                <Profiles keyring />
             </Shell>
         },
     )

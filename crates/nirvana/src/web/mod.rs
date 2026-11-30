@@ -328,6 +328,8 @@ mod tests {
                 html.contains(r#"x-data="connectionCard(connection)""#),
                 "{html}"
             );
+            assert!(html.contains(r#"x-on:click="saveSignIn""#), "{html}");
+            assert!(html.contains(r#"x-on:click="saveToken""#), "{html}");
             assert!(
                 html.contains(r#"x-data="removeConnection(removing)""#),
                 "{html}"

@@ -1,14 +1,17 @@
 use leptos::prelude::*;
 
-use crate::web::pages::connection::ConnectionSettings;
-use crate::web::pages::ui::{Button, Field, Input, Modal, Overlay, PageHead, Toggle};
+use crate::web::pages::connection::{ConnectionSettings, storages};
+use crate::web::pages::ui::{
+    Button, Field, Input, Modal, Overlay, PageHead, SecretInput, Seg, Toggle,
+};
 
 const DELETE_HINT: &str =
     "`removes ${viewing}'s slots, tickets and connections from this machine.`";
 
 /// The profiles and the detail of the viewed one.
 #[component]
-pub(super) fn Profiles() -> impl IntoView {
+pub(super) fn Profiles(keyring: bool) -> impl IntoView {
+    let storages = storages(keyring);
     view! {
         <div
             x-data="profiles"
@@ -25,7 +28,7 @@ pub(super) fn Profiles() -> impl IntoView {
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <div class="profiles" x-cloak x-show="viewing !== null">
                 <ProfileList />
-                <ProfileDetail />
+                <ProfileDetail storages />
             </div>
             <NewProfile />
             <DeleteProfile />
@@ -57,7 +60,7 @@ fn ProfileList() -> impl IntoView {
 }
 
 #[component]
-fn ProfileDetail() -> impl IntoView {
+fn ProfileDetail(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
         <section class="profile-detail">
             <div class="profile-head">
@@ -73,7 +76,7 @@ fn ProfileDetail() -> impl IntoView {
                     />
                 </template>
             </div>
-            <Connections />
+            <Connections storages />
             <div class="profile-delete">
                 <span class="profile-delete-hint" x-text=DELETE_HINT></span>
                 <Button
@@ -87,7 +90,7 @@ fn ProfileDetail() -> impl IntoView {
 }
 
 #[component]
-fn Connections() -> impl IntoView {
+fn Connections(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
         <div class="profile-body">
             <div class="section-label">"connections"</div>
@@ -101,7 +104,7 @@ fn Connections() -> impl IntoView {
                     x-for="connection in connections ?? []"
                     x-bind:key="`${viewing}/${connection.name}`"
                 >
-                    <ConnectionCard />
+                    <ConnectionCard storages />
                 </template>
             </div>
         </div>
@@ -109,7 +112,7 @@ fn Connections() -> impl IntoView {
 }
 
 #[component]
-fn ConnectionCard() -> impl IntoView {
+fn ConnectionCard(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
         <div
             class="connection"
@@ -125,6 +128,8 @@ fn ConnectionCard() -> impl IntoView {
             <ConnectionTest />
             <template x-if="open && viewed?.active">
                 <div class="connection-settings">
+                    <SignIn storages />
+                    <div class="section-label">"connection settings"</div>
                     <ConnectionSettings />
                     <p class="field-error" x-cloak x-show="saveError" x-text="saveError"></p>
                 </div>
@@ -187,6 +192,67 @@ fn ConnectionTest() -> impl IntoView {
             <span class="danger" x-show="test === 'fail'" x-text="`× ${testError}`"></span>
         </div>
     }
+}
+
+/// The host, email, token and token storage of a connection.
+#[component]
+fn SignIn(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
+    view! {
+        <div class="section-label">"sign-in"</div>
+        <div class="field-row">
+            <template x-if="jira">
+                <Field label="Jira base url">
+                    <Input model="host" placeholder="https://you.atlassian.net" />
+                </Field>
+            </template>
+            <template x-if="!jira">
+                <Field label="workspace url">
+                    <Input model="host" placeholder="https://linear.app/your-workspace" />
+                </Field>
+            </template>
+            <template x-if="kind === 'jira-cloud'">
+                <Field label="email">
+                    <Input model="identity" placeholder="joe@acme.example" />
+                </Field>
+            </template>
+        </div>
+        <div class="sign-in-save">
+            <Button label="save" disabled="busy || !signInChanged" click="saveSignIn" />
+        </div>
+        <div class="token-row">
+            <template x-if="kind === 'jira-cloud'">
+                <Field label="API token">
+                    <SecretInput model="token" placeholder="paste a new token" />
+                </Field>
+            </template>
+            <template x-if="kind === 'jira-dc'">
+                <Field label="personal access token">
+                    <SecretInput model="token" placeholder="paste a new token" />
+                </Field>
+            </template>
+            <template x-if="!jira">
+                <Field label="personal API key">
+                    <SecretInput model="token" placeholder="paste a new API key" />
+                </Field>
+            </template>
+            <Button
+                label="save token"
+                text="`save ${secret(connection)}`"
+                disabled="busy || token.trim() === ''"
+                click="saveToken"
+            />
+        </div>
+        <template x-if="jira">
+            <Seg label="store the token in" model="storage" options=storages disabled="busy" />
+        </template>
+        <template x-if="!jira">
+            <Seg label="store the API key in" model="storage" options=storages disabled="busy" />
+        </template>
+        <p class="form-warning" x-cloak x-show="storage === 'plaintext'">
+            "saved in plain text in the database."
+        </p>
+    }
+    .into_any()
 }
 
 #[component]

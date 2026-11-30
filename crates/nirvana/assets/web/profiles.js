@@ -247,13 +247,90 @@ document.addEventListener("alpine:init", () => {
     busy: false,
     publish: connection.settings.publish,
     squash: connection.settings.squash,
+    host: connection.host,
+    identity: connection.identity ?? "",
+    token: "",
+    storage: connection.storage,
 
     init() {
       this.$watch("settings", (settings) => this.save(settings));
+      this.$watch("storage", (storage) => this.moveToken(storage));
+    },
+
+    get kind() {
+      return this.connection.kind;
     },
 
     get jira() {
-      return this.connection.kind !== "linear";
+      return this.kind !== "linear";
+    },
+
+    get signInChanged() {
+      return (
+        this.host.trim() !== this.connection.host ||
+        (this.kind === "jira-cloud" &&
+          this.identity.trim() !== (this.connection.identity ?? ""))
+      );
+    },
+
+    /**
+     * Sends a request for this connection while the card is busy and
+     * returns its error, or null when it succeeded.
+     */
+    async request(method, path, body) {
+      this.busy = true;
+      this.saveError = null;
+      try {
+        const response = await api(method, path, body);
+        if (!response.ok) {
+          this.saveError = (await response.json()).error;
+        }
+      } catch (failure) {
+        this.saveError = failure.message;
+      } finally {
+        this.busy = false;
+      }
+      return this.saveError;
+    },
+
+    /** Loads the connections again and shows the saved sign-in. */
+    async reload() {
+      await this.view(this.viewing);
+      this.host = this.connection.host;
+      this.identity = this.connection.identity ?? "";
+      this.storage = this.connection.storage;
+    },
+
+    async saveSignIn() {
+      const edit = { host: this.host.trim() };
+      if (this.kind === "jira-cloud") {
+        edit.identity = this.identity.trim();
+      }
+      if ((await this.request("PATCH", this.path(), edit)) === null) {
+        await this.reload();
+      }
+    },
+
+    /** Replaces the stored token and tests the connection with it. */
+    async saveToken() {
+      const path = `/credentials/${encodeURIComponent(this.connection.name)}`;
+      if ((await this.request("PUT", path, { token: this.token })) === null) {
+        this.token = "";
+        await this.runTest();
+      }
+    },
+
+    /** Moves the token to `storage`, or shows where it is when it fails. */
+    async moveToken(storage) {
+      if (storage === this.connection.storage) {
+        return;
+      }
+      const path = `/credentials/${encodeURIComponent(this.connection.name)}/move`;
+      if ((await this.request("POST", path, { to: storage })) === null) {
+        await this.reload();
+      } else {
+        this.storage = this.connection.storage;
+      }
     },
 
     get settings() {

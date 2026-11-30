@@ -430,6 +430,12 @@ body {
   background: var(--fill-pressed);
 }
 
+.seg-option:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+  pointer-events: none;
+}
+
 .seg-option.active {
   background: var(--bg-raised);
   color: var(--text-primary);

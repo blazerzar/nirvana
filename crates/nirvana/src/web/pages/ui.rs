@@ -174,12 +174,14 @@ pub(super) fn SecretInput(model: &'static str, placeholder: &'static str) -> imp
 }
 
 /// A labelled segmented control that sets the `model` expression to the
-/// value of the picked option.
+/// value of the picked option, disabled while the optional `disabled`
+/// expression is true.
 #[component]
 pub(super) fn Seg(
     label: &'static str,
     model: &'static str,
     options: &'static [(&'static str, &'static str)],
+    #[prop(optional)] disabled: Option<&'static str>,
 ) -> impl IntoView {
     view! {
         <div class="field">
@@ -194,6 +196,7 @@ pub(super) fn Seg(
                                 type="button"
                                 x-bind:class=format!("{{ active: {model} === '{value}' }}")
                                 x-on:click=format!("{model} = '{value}'")
+                                x-bind:disabled=disabled
                             >
                                 {*label}
                             </button>

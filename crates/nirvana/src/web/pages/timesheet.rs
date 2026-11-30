@@ -2,7 +2,7 @@ use leptos::prelude::*;
 
 use crate::web::pages::ui::{Button, Field, Input, Modal, Overlay, PageHead};
 
-const VIEWS: [&str; 2] = ["day", "month"];
+const VIEWS: [&str; 3] = ["day", "week", "month"];
 
 const LEGEND: [&str; 3] = ["published", "unpublished", "running"];
 
@@ -10,7 +10,7 @@ const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const HOURS: std::ops::Range<u32> = 0..24;
 
-/// The timesheet of the active profile, by day or by month.
+/// The timesheet of the active profile, by day, by week or by month.
 #[component]
 pub(super) fn Timesheet() -> impl IntoView {
     view! {
@@ -26,6 +26,7 @@ pub(super) fn Timesheet() -> impl IntoView {
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <Controls />
             <Day />
+            <Week />
             <Month />
             <SlotDrawer />
         </div>
@@ -142,15 +143,10 @@ fn Timeline() -> impl IntoView {
     view! {
         <div
             class="timeline"
-            x-bind:class="{ weekend }"
             x-init="openTimeline($el); $watch('opening', () => openTimeline($el))"
         >
-            <div class="timeline-hours">
-                {HOURS
-                    .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })
-                    .collect_view()}
-            </div>
-            <div class="timeline-lane">
+            <Hours />
+            <div class="timeline-lane" x-bind:class="{ weekend }">
                 <template x-for="block in blocks" x-bind:key="block.slot.id">
                     <div
                         class="block"
@@ -182,6 +178,76 @@ fn Timeline() -> impl IntoView {
                 </template>
                 <div class="now-line" x-show="now !== null" x-bind:style="{ top: `${now}%` }"></div>
             </div>
+        </div>
+    }
+}
+
+/// The hours of a day timeline.
+#[component]
+fn Hours() -> impl IntoView {
+    view! {
+        <div class="timeline-hours">
+            {HOURS
+                .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })
+                .collect_view()}
+        </div>
+    }
+}
+
+/// The days of the shown week side by side.
+#[component]
+fn Week() -> impl IntoView {
+    view! {
+        <template x-if="view === 'week'">
+            <div class="week">
+                <WeekHead />
+                <WeekBody />
+            </div>
+        </template>
+    }
+}
+
+/// The days of the shown week, each going to its day view.
+#[component]
+fn WeekHead() -> impl IntoView {
+    view! {
+        <div class="week-head">
+            <span></span>
+            <template x-for="cell in week" x-bind:key="cell.key">
+                <button
+                    class="week-head-day"
+                    type="button"
+                    x-bind:class="{ today: cell.today }"
+                    x-on:click="go('day', cell.today ? null : cell.date)"
+                >
+                    <span x-text="shortDay(cell.date)"></span>
+                    <span class="week-day-today" x-show="cell.today">
+                        "today"
+                    </span>
+                </button>
+            </template>
+        </div>
+    }
+}
+
+/// The hours of the days of the shown week with the now line.
+#[component]
+fn WeekBody() -> impl IntoView {
+    view! {
+        <div
+            class="week-body"
+            x-init="openTimeline($el); $watch('opening', () => openTimeline($el))"
+        >
+            <Hours />
+            <template x-for="(cell, index) in week" x-bind:key="cell.key">
+                <div class="timeline-lane" x-bind:class="{ weekend: index >= 5 }">
+                    <div
+                        class="now-line"
+                        x-show="cell.today && nowOffset !== null"
+                        x-bind:style="{ top: `${nowOffset}%` }"
+                    ></div>
+                </div>
+            </template>
         </div>
     }
 }

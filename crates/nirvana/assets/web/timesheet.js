@@ -1,7 +1,7 @@
 import { request } from "/api.js";
 
 const PREFIX = "/timesheet/";
-const VIEWS = ["day", "month"];
+const VIEWS = ["day", "week", "month"];
 
 /** The first and the last minute of the day timeline. */
 const DAY_START = 0;
@@ -100,14 +100,45 @@ function weekday(date) {
   return (date.getDay() + 6) % 7;
 }
 
+/** Returns the Monday of the week of `date`. */
+function mondayOf(date) {
+  return new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate() - weekday(date),
+  );
+}
+
+/** Returns the date `view` shows for `date`, the Monday of its week in the week view. */
+function viewDate(view, date) {
+  return view === "week" && date !== null ? mondayOf(date) : date;
+}
+
 /** Formats the local day of `date` as e.g. `Mon 30`. */
 function shortDay(date) {
   return `${WEEKDAYS[weekday(date)]} ${date.getDate()}`;
 }
 
+/** Formats the local day of `date` as e.g. `30 Nov`. */
+function dateMonth(date) {
+  return `${date.getDate()} ${MONTHS[date.getMonth()].slice(0, 3)}`;
+}
+
 /** Formats the local day of `date` as e.g. `Mon 30 Nov`. */
 function dayMonth(date) {
-  return `${shortDay(date)} ${MONTHS[date.getMonth()].slice(0, 3)}`;
+  return `${WEEKDAYS[weekday(date)]} ${dateMonth(date)}`;
+}
+
+/** Formats the days from `first` to `last` as e.g. `30 Nov – 6 Dec 2026` or `7 – 13 Dec 2026`. */
+function rangeLabel(first, last) {
+  const end = `${dateMonth(last)} ${last.getFullYear()}`;
+  if (first.getFullYear() !== last.getFullYear()) {
+    return `${dateMonth(first)} ${first.getFullYear()} – ${end}`;
+  }
+  if (first.getMonth() !== last.getMonth()) {
+    return `${dateMonth(first)} – ${end}`;
+  }
+  return `${first.getDate()} – ${end}`;
 }
 
 /** Formats the local day of `date` as e.g. `Mon 30 Nov 2026`. */
@@ -243,7 +274,10 @@ document.addEventListener("alpine:init", () => {
     read() {
       const view = location.pathname.slice(PREFIX.length);
       this.view = VIEWS.includes(view) ? view : VIEWS[0];
-      this.date = parseDate(new URLSearchParams(location.search).get("date"));
+      this.date = viewDate(
+        this.view,
+        parseDate(new URLSearchParams(location.search).get("date")),
+      );
     },
 
     href(view, date) {
@@ -267,6 +301,10 @@ document.addEventListener("alpine:init", () => {
     get label() {
       if (this.view === "month") {
         return `${this.monthName} ${this.day.getFullYear()}`;
+      }
+      if (this.view === "week") {
+        const week = this.week;
+        return rangeLabel(week[0].date, week.at(-1).date);
       }
       return dayLabel(this.day);
     },
@@ -354,21 +392,27 @@ document.addEventListener("alpine:init", () => {
       return place(this.slotsOn(key), key, this.nowSeconds);
     },
 
-    /** The hour the day timeline opens at, the opening hour or the hour of an earlier slot. */
+    /** The keys of the days on the timeline, the shown week or the shown day. */
+    get timelineKeys() {
+      return this.view === "week"
+        ? this.week.map((cell) => cell.key)
+        : [isoDate(this.day)];
+    },
+
+    /** The hour the timeline opens at, the opening hour or the hour of an earlier slot. */
     get openingHour() {
-      const key = isoDate(this.day);
-      const starts = this.slotsOn(key).map((slot) =>
-        dayMinutes(slot.started_at, key),
+      const starts = this.timelineKeys.flatMap((key) =>
+        this.slotsOn(key).map((slot) => dayMinutes(slot.started_at, key)),
       );
       return Math.floor(Math.min(OPENING_HOUR * 60, ...starts) / 60);
     },
 
-    /** Changes when the day timeline should scroll to its opening hour again. */
+    /** Changes when the timeline should scroll to its opening hour again. */
     get opening() {
-      return `${this.loaded} ${isoDate(this.day)} ${this.openingHour}`;
+      return `${this.loaded} ${this.timelineKeys[0]} ${this.openingHour}`;
     },
 
-    /** Scrolls the day `timeline` to its opening hour. */
+    /** Scrolls `timeline` to its opening hour. */
     openTimeline(timeline) {
       this.$nextTick(() => {
         timeline.scrollTop = this.openingHour * 60 - 10;
@@ -491,18 +535,19 @@ document.addEventListener("alpine:init", () => {
         : caption;
     },
 
-    /** Where now is on the timeline of the shown day in percent, null when it is not on it. */
-    get now() {
+    /** Where now is on the day timeline in percent, null when it is not on it. */
+    get nowOffset() {
       const now = new Date(this.clock);
       const minutes = now.getHours() * 60 + now.getMinutes();
-      if (
-        isoDate(this.day) !== this.todayKey ||
-        minutes < DAY_START ||
-        minutes >= DAY_END
-      ) {
+      if (minutes < DAY_START || minutes >= DAY_END) {
         return null;
       }
       return ((minutes - DAY_START) / (DAY_END - DAY_START)) * 100;
+    },
+
+    /** Where now is on the timeline of the shown day in percent, null when it is not on it. */
+    get now() {
+      return isoDate(this.day) === this.todayKey ? this.nowOffset : null;
     },
 
     get sub() {
@@ -523,6 +568,7 @@ document.addEventListener("alpine:init", () => {
 
     /** Shows `view` of `date`, or of today when it is null. */
     go(view, date) {
+      date = viewDate(view, date);
       const href = this.href(view, date);
       if (href === location.pathname + location.search) {
         return;
@@ -533,13 +579,14 @@ document.addEventListener("alpine:init", () => {
       this.loadSlots();
     },
 
-    /** Shows the next or the previous day or month. */
+    /** Shows the next or the previous day, week or month. */
     step(delta) {
       const day = this.day;
+      const days = this.view === "week" ? 7 * delta : delta;
       const date =
         this.view === "month"
           ? new Date(day.getFullYear(), day.getMonth() + delta, 1)
-          : new Date(day.getFullYear(), day.getMonth(), day.getDate() + delta);
+          : new Date(day.getFullYear(), day.getMonth(), day.getDate() + days);
       this.go(this.view, date);
     },
 

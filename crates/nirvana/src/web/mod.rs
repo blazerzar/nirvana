@@ -259,6 +259,7 @@ mod tests {
             "/theme.js",
             "/timesheet",
             "/timesheet/day",
+            "/timesheet/week",
             "/timesheet/month",
             "/timesheet.css",
             "/timesheet.js",
@@ -374,7 +375,13 @@ mod tests {
 
     #[tokio::test]
     async fn renders_timesheet_in_shell() {
-        for path in [HOME, TIMESHEET, "/timesheet/day", "/timesheet/month"] {
+        for path in [
+            HOME,
+            TIMESHEET,
+            "/timesheet/day",
+            "/timesheet/week",
+            "/timesheet/month",
+        ] {
             let response = get(HOST_VALUE, path).await;
 
             assert_eq!(response.status(), StatusCode::OK, "{path}");
@@ -397,6 +404,7 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(r#"x-on:click="go('day', date)""#), "{html}");
+            assert!(html.contains(r#"x-on:click="go('week', date)""#), "{html}");
             assert!(html.contains(r#"x-on:click="go('month', date)""#), "{html}");
             assert!(html.contains(r#"x-text="label""#), "{html}");
             assert!(html.contains(r#"x-on:slot-changed="changed""#), "{html}");
@@ -428,6 +436,11 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(r#"x-for="week in weeks""#), "{html}");
+            assert!(
+                html.contains(r#"<template x-if="view === 'week'">"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-for="(cell, index) in week""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="totals[cell.key]">"#),
                 "{html}"

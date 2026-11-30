@@ -406,6 +406,15 @@ mod tests {
             );
             assert!(html.contains(r#"x-for="week in weeks""#), "{html}");
             assert!(
+                html.contains(r#"<template x-if="totals[cell.key]">"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-text="weekTotal(week)""#), "{html}");
+            assert!(
+                html.contains(r#"x-text="duration(monthSeconds)""#),
+                "{html}"
+            );
+            assert!(
                 html.contains(r#"x-on:click="go('day', cell.today ? null : cell.date)""#),
                 "{html}"
             );

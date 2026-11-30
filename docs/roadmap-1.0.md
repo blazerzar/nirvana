@@ -400,7 +400,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Timesheet: add log button and drawer.
 - [x] Timesheet: empty month view.
 - [x] Timesheet: empty day view.
-- [ ] Timesheet: fill month view.
+- [x] Timesheet: fill month view.
 - [ ] Timesheet: fill day view.
 - [ ] Timesheet: edit slot.
 - [ ] Start building screens: settings.

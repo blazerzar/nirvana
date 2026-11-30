@@ -142,16 +142,37 @@ fn Month() -> impl IntoView {
                                 x-bind:class="{ outside: !cell.inMonth, weekend: index >= 5 }"
                                 x-on:click="go('day', cell.today ? null : cell.date)"
                             >
-                                <span
-                                    class="month-date"
-                                    x-bind:class="{ today: cell.today }"
-                                    x-text="cell.date.getDate()"
-                                ></span>
+                                <span class="month-day-head">
+                                    <span
+                                        class="month-date"
+                                        x-bind:class="{ today: cell.today }"
+                                        x-text="cell.date.getDate()"
+                                    ></span>
+                                    <span class="month-dot" x-show="totals[cell.key]?.unpublished">
+                                        "●"
+                                    </span>
+                                </span>
+                                <template x-if="totals[cell.key]">
+                                    <span class="month-hours">
+                                        <span x-text="duration(totals[cell.key].seconds)"></span>
+                                        <span class="month-bar">
+                                            <span
+                                                class="month-bar-fill"
+                                                x-bind:class="{ unpublished: totals[cell.key].unpublished }"
+                                                x-bind:style="{ width: `${barWidth(totals[cell.key].seconds)}%` }"
+                                            ></span>
+                                        </span>
+                                    </span>
+                                </template>
                             </button>
                         </template>
-                        <span class="month-week"></span>
+                        <span class="month-week-total" x-text="weekTotal(week)"></span>
                     </div>
                 </template>
+                <div class="month-footer">
+                    <span x-text="`${monthName} total`"></span>
+                    <span class="month-footer-total" x-text="duration(monthSeconds)"></span>
+                </div>
             </div>
         </template>
     }

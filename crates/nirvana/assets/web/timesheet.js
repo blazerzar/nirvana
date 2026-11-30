@@ -7,6 +7,9 @@ const VIEWS = ["day", "month"];
 const DAY_START = 8 * 60;
 const DAY_END = 20 * 60;
 
+/** The expected work of a day, fixed until profile settings exist. */
+const EXPECTED_SECONDS = 8 * 60 * 60;
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January",
@@ -112,6 +115,18 @@ function duration(seconds) {
   return hours === 0 ? `${minutes}m` : `${hours}h ${minutes % 60}m`;
 }
 
+/** Sums `slots` by the local day they started on, with whether any of them is not published. */
+function dayTotals(slots) {
+  const totals = {};
+  for (const slot of slots) {
+    const key = isoDate(new Date(slot.started_at * 1000));
+    totals[key] ??= { seconds: 0, unpublished: false };
+    totals[key].seconds += slot.elapsed;
+    totals[key].unpublished ||= slot.publish_state !== "published";
+  }
+  return totals;
+}
+
 document.addEventListener("alpine:init", () => {
   Alpine.data("timesheet", () => ({
     view: "day",
@@ -119,6 +134,7 @@ document.addEventListener("alpine:init", () => {
     profile: null,
     connections: [],
     unpublished: null,
+    totals: {},
     error: null,
     loaded: false,
     adding: false,
@@ -128,7 +144,10 @@ document.addEventListener("alpine:init", () => {
     async init() {
       this.read();
       history.replaceState(null, "", this.href(this.view, this.date));
-      window.addEventListener("popstate", () => this.read());
+      window.addEventListener("popstate", () => {
+        this.read();
+        this.loadTotals();
+      });
       await this.load();
     },
 
@@ -149,11 +168,14 @@ document.addEventListener("alpine:init", () => {
     },
 
     get label() {
-      const day = this.day;
       if (this.view === "month") {
-        return `${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
+        return `${this.monthName} ${this.day.getFullYear()}`;
       }
-      return dayLabel(day);
+      return dayLabel(this.day);
+    },
+
+    get monthName() {
+      return MONTHS[this.day.getMonth()];
     },
 
     /** The days of the shown week from Monday to Sunday. */
@@ -197,6 +219,41 @@ document.addEventListener("alpine:init", () => {
         );
       }
       return weeks;
+    },
+
+    /** The address of the slots started on the shown days. */
+    get slotsPath() {
+      const days = this.view === "month" ? this.weeks.flat() : this.week;
+      const first = days[0].date;
+      const last = days.at(-1).date;
+      const end = new Date(
+        last.getFullYear(),
+        last.getMonth(),
+        last.getDate() + 1,
+      );
+      return `/slots?from=${first.getTime() / 1000}&to=${end.getTime() / 1000}`;
+    },
+
+    /** The summed seconds of the shown month. */
+    get monthSeconds() {
+      return this.weeks
+        .flat()
+        .filter((cell) => cell.inMonth)
+        .reduce((sum, cell) => sum + (this.totals[cell.key]?.seconds ?? 0), 0);
+    },
+
+    /** The summed time of `week`, empty when nothing is logged. */
+    weekTotal(week) {
+      const seconds = week.reduce(
+        (sum, cell) => sum + (this.totals[cell.key]?.seconds ?? 0),
+        0,
+      );
+      return seconds === 0 ? "" : duration(seconds);
+    },
+
+    /** The share of the expected work of a day in `seconds`, in percent. */
+    barWidth(seconds) {
+      return Math.min(100, (seconds / EXPECTED_SECONDS) * 100);
     },
 
     get weekend() {
@@ -244,6 +301,7 @@ document.addEventListener("alpine:init", () => {
       history.pushState(null, "", href);
       this.view = view;
       this.date = date;
+      this.loadTotals();
     },
 
     /** Shows the next or the previous day or month. */
@@ -256,12 +314,30 @@ document.addEventListener("alpine:init", () => {
       this.go(this.view, date);
     },
 
-    /** Closes the add log drawer and loads the unpublished total again. */
+    /** Closes the add log drawer and loads the totals again. */
     async added() {
       this.adding = false;
       this.error = null;
       try {
-        this.unpublished = await request("GET", "/slots/unpublished");
+        const [unpublished] = await Promise.all([
+          request("GET", "/slots/unpublished"),
+          this.loadTotals(),
+        ]);
+        this.unpublished = unpublished;
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+
+    /** Loads the day totals of the shown days, unless other days are shown meanwhile. */
+    async loadTotals() {
+      const path = this.slotsPath;
+      this.error = null;
+      try {
+        const slots = await request("GET", path);
+        if (path === this.slotsPath) {
+          this.totals = dayTotals(slots);
+        }
       } catch (error) {
         this.error = error.message;
       }
@@ -269,15 +345,20 @@ document.addEventListener("alpine:init", () => {
 
     async load() {
       this.error = null;
+      const path = this.slotsPath;
       try {
-        const [profiles, connections, unpublished] = await Promise.all([
+        const [profiles, connections, unpublished, slots] = await Promise.all([
           request("GET", "/profiles"),
           request("GET", "/connections"),
           request("GET", "/slots/unpublished"),
+          request("GET", path),
         ]);
         this.profile = profiles.find((profile) => profile.active)?.name ?? null;
         this.connections = connections;
         this.unpublished = unpublished;
+        if (path === this.slotsPath) {
+          this.totals = dayTotals(slots);
+        }
       } catch (error) {
         this.error = error.message;
       } finally {

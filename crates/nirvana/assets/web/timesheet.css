@@ -165,9 +165,83 @@
   font-weight: var(--weight-semibold);
 }
 
-.month-week {
+.month-day-head {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-075);
+}
+
+.month-dot {
+  margin-left: auto;
+  color: var(--text-accent);
+  font-size: var(--font-size-xs2);
+  line-height: var(--line-height-snug);
+}
+
+.month-hours {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--space-050);
+  margin-top: auto;
+  font-size: var(--font-size-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-default);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--bg-default);
+}
+
+.month-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--fill-neutral-strong);
+}
+
+.month-bar-fill.unpublished {
+  background: var(--accent);
+}
+
+.month-week,
+.month-week-total {
   border-left: 1px solid var(--border-default);
   text-align: right;
+}
+
+.month-week-total {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: var(--space-100) var(--space-150);
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-height-default);
+  font-variant-numeric: tabular-nums;
+}
+
+.month-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-100);
+  padding: var(--space-150);
+  border-top: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-default);
+}
+
+.month-footer-total {
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
 }
 
 .week-strip {

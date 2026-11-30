@@ -400,6 +400,28 @@ body {
   pointer-events: none;
 }
 
+.link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-accent);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  text-decoration: underline;
+  text-decoration-color: var(--border-accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover,
+.link:active {
+  color: var(--text-primary);
+}
+
+.link:hover {
+  text-decoration-color: var(--accent);
+}
+
 .seg {
   display: inline-flex;
   gap: var(--space-025);

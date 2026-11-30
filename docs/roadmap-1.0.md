@@ -393,7 +393,8 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] List connections of any profile.
 - [ ] Connections on the profiles page: list, test, settings, add, remove.
       Connections of other profiles are read only.
-- [x] Connection sign-in on the profiles page: host, email, token update and move.
+- [x] Connection form on the profiles page: name, host, email, token, storage
+      and settings saved together. Profile rename.
 - [ ] Start building screens: week, month, edit drawer, settings.
 - [ ] Responsive layouts (below 1200 px and 720 px).
 - [ ] Separate profile settings from machine settings.

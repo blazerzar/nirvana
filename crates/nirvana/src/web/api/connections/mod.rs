@@ -29,6 +29,7 @@ pub(super) fn router() -> Router<Arc<Nirvana>> {
 
 #[derive(Serialize)]
 struct Connection {
+    id: i64,
     name: String,
     kind: &'static str,
     host: String,
@@ -40,6 +41,7 @@ struct Connection {
 impl From<nirvana_core::Connection> for Connection {
     fn from(connection: nirvana_core::Connection) -> Self {
         Self {
+            id: connection.model.id,
             name: connection.model.name,
             kind: connection.kind.as_str(),
             host: connection.model.host,
@@ -273,6 +275,7 @@ mod tests {
         let (_, connections) = server.get("/api/connections").await;
 
         let expected = json!({
+            "id": 1,
             "name": "Jira",
             "kind": "jira-cloud",
             "host": "x.atlassian.net",

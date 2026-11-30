@@ -324,12 +324,15 @@ mod tests {
                 html.contains(r#"x-for="connection in connections ?? []""#),
                 "{html}"
             );
+            assert!(html.contains(r#"x-data="connectionCard""#), "{html}");
             assert!(
-                html.contains(r#"x-data="connectionCard(connection)""#),
+                html.contains(r#"x-on:click="busy || loading || save()""#),
                 "{html}"
             );
-            assert!(html.contains(r#"x-on:click="saveSignIn""#), "{html}");
-            assert!(html.contains(r#"x-on:click="saveToken""#), "{html}");
+            assert!(
+                html.contains(r#"x-on:click="busy || renameProfile()""#),
+                "{html}"
+            );
             assert!(
                 html.contains(r#"x-data="removeConnection(removing)""#),
                 "{html}"

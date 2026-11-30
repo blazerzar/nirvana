@@ -23,7 +23,7 @@ pub(super) fn Profiles(keyring: bool) -> impl IntoView {
                 title="Profiles"
                 sub="each profile keeps its own slots, connections and settings."
             >
-                <Button label="+ new profile" click="creating = true" />
+                <Button label="+ new profile" click="loading || (creating = true)" />
             </PageHead>
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <div class="profiles" x-cloak x-show="viewing !== null">
@@ -64,11 +64,11 @@ fn ProfileDetail(storages: &'static [(&'static str, &'static str)]) -> impl Into
     view! {
         <section class="profile-detail">
             <div class="profile-head">
-                <h2 class="profile-title" x-text="viewing"></h2>
-                <span class="profile-status" x-show="viewed?.active">
+                <ProfileName />
+                <span class="profile-status" x-show="renaming === null && viewed?.active">
                     "active on this machine"
                 </span>
-                <template x-if="!viewed?.active">
+                <template x-if="renaming === null && !viewed?.active">
                     <Button
                         label="switch to this profile"
                         primary=true
@@ -90,6 +90,47 @@ fn ProfileDetail(storages: &'static [(&'static str, &'static str)]) -> impl Into
 }
 
 #[component]
+fn ProfileName() -> impl IntoView {
+    view! {
+        <template x-if="renaming === null">
+            <div class="profile-name-row">
+                <h2 class="profile-title" x-text="viewing"></h2>
+                <button
+                    class="link"
+                    type="button"
+                    x-on:click="busy || loading || (renaming = viewing)"
+                >
+                    "rename"
+                </button>
+            </div>
+        </template>
+        <template x-if="renaming !== null">
+            <div class="profile-rename">
+                <div class="profile-rename-row">
+                    <input
+                        class="input"
+                        type="text"
+                        x-model="renaming"
+                        x-init="$nextTick(() => $el.select())"
+                        x-on:keydown.enter="busy || renameProfile()"
+                        x-on:keydown.escape="busy || (renaming = null)"
+                    />
+                    <Button
+                        label="save"
+                        primary=true
+                        disabled="renaming.trim() === '' || renaming.trim() === viewing"
+                        click="busy || renameProfile()"
+                    />
+                    <Button label="cancel" click="busy || (renaming = null)" />
+                </div>
+                <span class="field-error" x-cloak x-show="renameError" x-text="renameError"></span>
+            </div>
+        </template>
+    }
+    .into_any()
+}
+
+#[component]
 fn Connections(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
         <div class="profile-body">
@@ -102,7 +143,7 @@ fn Connections(storages: &'static [(&'static str, &'static str)]) -> impl IntoVi
             <div class="connections">
                 <template
                     x-for="connection in connections ?? []"
-                    x-bind:key="`${viewing}/${connection.name}`"
+                    x-bind:key="connection.id"
                 >
                     <ConnectionCard storages />
                 </template>
@@ -117,7 +158,7 @@ fn ConnectionCard(storages: &'static [(&'static str, &'static str)]) -> impl Int
         <div
             class="connection"
             x-bind:class="{ open }"
-            x-data="connectionCard(connection)"
+            x-data="connectionCard"
         >
             <div class="connection-row">
                 <ConnectionSummary />
@@ -127,12 +168,7 @@ fn ConnectionCard(storages: &'static [(&'static str, &'static str)]) -> impl Int
             </div>
             <ConnectionTest />
             <template x-if="open && viewed?.active">
-                <div class="connection-settings">
-                    <SignIn storages />
-                    <div class="section-label">"connection settings"</div>
-                    <ConnectionSettings />
-                    <p class="field-error" x-cloak x-show="saveError" x-text="saveError"></p>
-                </div>
+                <ConnectionEdit storages />
             </template>
         </div>
     }
@@ -194,63 +230,93 @@ fn ConnectionTest() -> impl IntoView {
     }
 }
 
-/// The host, email, token and token storage of a connection.
+/// The name, sign-in, token storage and settings of a connection, saved
+/// together from the footer.
 #[component]
-fn SignIn(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
+fn ConnectionEdit(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
-        <div class="section-label">"sign-in"</div>
-        <div class="field-row">
+        <div class="connection-settings">
+            <div class="edit-section">
+                <div class="section-label">"name"</div>
+                <div class="edit-grid" x-bind:class="{ wide: kind === 'jira-cloud' }">
+                    <Field label="connection name" error="nameError">
+                        <Input model="name" placeholder="e.g. acme" />
+                    </Field>
+                </div>
+            </div>
+            <div class="edit-section">
+                <div class="section-label">"sign-in"</div>
+                <SignIn />
+            </div>
+            <div class="edit-section">
+                <template x-if="jira">
+                    <Seg label="store the token in" model="storage" options=storages disabled="busy" />
+                </template>
+                <template x-if="!jira">
+                    <Seg label="store the API key in" model="storage" options=storages disabled="busy" />
+                </template>
+                <p class="form-warning" x-cloak x-show="storage === 'plaintext'">
+                    "saved in plain text in the database."
+                </p>
+            </div>
+            <ConnectionSettings />
+            <p class="field-error" x-cloak x-show="saveError" x-text="saveError"></p>
+            <div class="connection-footer" x-bind:class="{ dirty: dirty > 0 }">
+                <span
+                    class="connection-status"
+                    x-bind:class="{ success: saved !== null && dirty === 0 }"
+                    x-text="status"
+                ></span>
+                <Button label="discard" disabled="dirty === 0" click="busy || discard()" />
+                <Button
+                    label="save"
+                    text="signInChanged ? 'save and test' : 'save'"
+                    primary=true
+                    disabled="dirty === 0 || invalid"
+                    click="busy || loading || save()"
+                />
+            </div>
+        </div>
+    }
+    .into_any()
+}
+
+/// The host, email and token of a connection.
+#[component]
+fn SignIn() -> impl IntoView {
+    view! {
+        <div class="edit-grid" x-bind:class="{ wide: kind === 'jira-cloud' }">
             <template x-if="jira">
-                <Field label="Jira base url">
+                <Field label="Jira base url" error="hostError">
                     <Input model="host" placeholder="https://you.atlassian.net" />
                 </Field>
             </template>
             <template x-if="!jira">
-                <Field label="workspace url">
+                <Field label="workspace url" error="hostError">
                     <Input model="host" placeholder="https://linear.app/your-workspace" />
                 </Field>
             </template>
             <template x-if="kind === 'jira-cloud'">
-                <Field label="email">
+                <Field label="email" error="identityError">
                     <Input model="identity" placeholder="joe@acme.example" />
                 </Field>
             </template>
-        </div>
-        <div class="sign-in-save">
-            <Button label="save" disabled="busy || !signInChanged" click="saveSignIn" />
-        </div>
-        <div class="token-row">
             <template x-if="kind === 'jira-cloud'">
                 <Field label="API token">
-                    <SecretInput model="token" placeholder="paste a new token" />
+                    <SecretInput model="token" placeholder="•••••••• · token saved" />
                 </Field>
             </template>
             <template x-if="kind === 'jira-dc'">
                 <Field label="personal access token">
-                    <SecretInput model="token" placeholder="paste a new token" />
+                    <SecretInput model="token" placeholder="•••••••• · token saved" />
                 </Field>
             </template>
             <template x-if="!jira">
                 <Field label="personal API key">
-                    <SecretInput model="token" placeholder="paste a new API key" />
+                    <SecretInput model="token" placeholder="•••••••• · API key saved" />
                 </Field>
             </template>
-            <Button
-                label="save token"
-                text="`save ${secret(connection)}`"
-                disabled="busy || token.trim() === ''"
-                click="saveToken"
-            />
         </div>
-        <template x-if="jira">
-            <Seg label="store the token in" model="storage" options=storages disabled="busy" />
-        </template>
-        <template x-if="!jira">
-            <Seg label="store the API key in" model="storage" options=storages disabled="busy" />
-        </template>
-        <p class="form-warning" x-cloak x-show="storage === 'plaintext'">
-            "saved in plain text in the database."
-        </p>
     }
     .into_any()
 }

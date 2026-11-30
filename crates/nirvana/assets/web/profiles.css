@@ -92,7 +92,6 @@
 }
 
 .profile-title {
-  flex: 1;
   min-width: 0;
   margin: 0;
   font-family: "Inter", sans-serif;
@@ -221,23 +220,75 @@
   color: var(--status-danger);
 }
 
-.sign-in-save {
-  display: flex;
-  justify-content: flex-end;
-  margin: calc(-1 * var(--space-050)) 0 var(--space-150);
+.edit-section {
+  padding-top: var(--space-150);
+  border-top: 1px solid var(--border-default);
 }
 
-.token-row {
+.edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-150);
+}
+
+.edit-grid.wide {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.connection-footer {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-100);
-  margin-bottom: var(--space-150);
+  margin: 0 calc(-1 * var(--space-200)) 0 calc(-1 * var(--space-400));
+  padding: var(--space-150) var(--space-200) var(--space-150) var(--space-400);
+  border-top: 1px solid var(--border-default);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
 }
 
-.token-row .field {
+.connection-footer.dirty {
+  background: var(--bg-subtle);
+}
+
+.connection-status {
+  flex: 1;
+  min-width: 180px;
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.connection-footer.dirty .connection-status {
+  color: var(--text-secondary);
+}
+
+.connection-status.success {
+  color: var(--status-success);
+}
+
+.profile-name-row {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-150);
+  min-width: 0;
+}
+
+.profile-rename {
+  flex: 1;
+  min-width: 260px;
+}
+
+.profile-rename-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  max-width: 480px;
+}
+
+.profile-rename-row .input {
   flex: 1;
   min-width: 0;
-  margin-bottom: 0;
 }
 
 .connection-settings .section-label {
@@ -245,7 +296,7 @@
 }
 
 .connection-settings {
-  padding: 0 var(--space-200) var(--space-050) var(--space-400);
+  padding: 0 var(--space-200) 0 var(--space-400);
 }
 
 .connection-name {

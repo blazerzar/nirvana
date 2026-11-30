@@ -14,7 +14,7 @@ const HOURS: std::ops::Range<u32> = 8..20;
 #[component]
 pub(super) fn Timesheet() -> impl IntoView {
     view! {
-        <div x-data="timesheet" x-cloak x-show="loaded" x-on:slot-added="added">
+        <div x-data="timesheet" x-cloak x-show="loaded" x-on:slot-changed="changed">
             <PageHead title="Timesheet" sub="" sub_text="sub">
                 <span class="unpublished-total" x-cloak x-show="unpublished?.slots > 0">
                     <span class="unpublished-dot">"●"</span>
@@ -27,7 +27,7 @@ pub(super) fn Timesheet() -> impl IntoView {
             <Controls />
             <Day />
             <Month />
-            <AddLog />
+            <SlotDrawer />
         </div>
     }
 }
@@ -151,6 +151,7 @@ fn Timeline() -> impl IntoView {
                     <div
                         class="block"
                         x-bind:class="[block.kind, block.minutes >= 40 ? 'tall' : '']"
+                        x-on:click="block.kind === 'running' || (editing = block.slot)"
                         x-bind:style="{ top: `${block.offset}%`, height: `calc(${block.size}% - 2px)` }"
                     >
                         <span class="block-row">
@@ -290,51 +291,82 @@ fn Month() -> impl IntoView {
     }
 }
 
+/// The drawer that adds a log, or edits or deletes the clicked one. A
+/// published log is read-only.
 #[component]
-fn AddLog() -> impl IntoView {
+fn SlotDrawer() -> impl IntoView {
     view! {
-        <Overlay show="adding" data="slotForm(day)" close="adding = false">
-            <form x-on:submit.prevent="busy || submit()">
+        <Overlay
+            show="adding || editing"
+            data="slotForm(day, editing)"
+            close="adding = false, editing = null"
+        >
+            <form x-on:submit.prevent="busy || readOnly || submit()">
                 <Modal
-                    title="add log"
+                    title=""
+                    title_text="title"
                     sub=""
                     sub_text="dayLabel"
-                    close="busy || (adding = false)"
+                    close="busy || (adding = false, editing = null)"
                     drawer=true
                     footer=view! {
-                        <Button label="cancel" click="busy || (adding = false)" />
-                        <Button label="add log" primary=true submit=true disabled="!valid" />
+                        <template x-if="slot && !readOnly">
+                            <span class="slot-delete">
+                                <Button label="delete log" danger=true click="busy || remove()" />
+                            </span>
+                        </template>
+                        <Button
+                            label="cancel"
+                            text="readOnly ? 'close' : 'cancel'"
+                            click="busy || (adding = false, editing = null)"
+                        />
+                        <template x-if="!readOnly">
+                            <Button
+                                label="add log"
+                                text="slot ? 'save' : 'add log'"
+                                primary=true
+                                submit=true
+                                disabled="!valid"
+                            />
+                        </template>
                     }
                 >
-                    <Field label="ticket">
-                        <Input model="ticket" placeholder="e.g. NIR-12" autofocus=true uppercase=true />
-                    </Field>
-                    <template x-if="connections.length > 1">
-                        <Field label="connection">
-                            <select class="input" x-model="connection">
-                                <option value="">"all connections"</option>
-                                <template x-for="connection in connections" x-bind:key="connection.name">
-                                    <option x-bind:value="connection.name" x-text="connection.name"></option>
-                                </template>
-                            </select>
+                    <p class="slot-notice" x-show="readOnly">
+                        <span class="day-check">"✓"</span>
+                        <span x-text="publishedText"></span>
+                    </p>
+                    <fieldset class="slot-fields" x-bind:disabled="readOnly">
+                        <fieldset class="slot-fields" x-bind:disabled="ticketLocked">
+                            <Field label="ticket">
+                                <Input model="ticket" placeholder="e.g. NIR-12" autofocus=true uppercase=true />
+                            </Field>
+                            <template x-if="connections.length > 1">
+                                <Field label="connection">
+                                    <select class="input" x-model="connection">
+                                        <option value="">"all connections"</option>
+                                        <template x-for="connection in connections" x-bind:key="connection.name">
+                                            <option x-bind:value="connection.name" x-text="connection.name"></option>
+                                        </template>
+                                    </select>
+                                </Field>
+                            </template>
+                        </fieldset>
+                        <Field label="day">
+                            <input class="input" type="date" x-model="day" />
                         </Field>
-                    </template>
-                    <Field label="day">
-                        <input class="input" type="date" x-model="day" />
-                    </Field>
-                    <div class="slot-times">
-                        <Field label="start">
-                            <Input model="start" placeholder="hh:mm" />
-                        </Field>
-                        <Field label="stop">
-                            <Input model="stop" placeholder="hh:mm" />
-                        </Field>
-                        <div class="field">
-                            <span class="field-label">"duration"</span>
-                            <span class="slot-duration" x-text="durationText"></span>
+                        <div class="slot-times">
+                            <Field label="start">
+                                <Input model="start" placeholder="hh:mm" input="startTyped()" />
+                            </Field>
+                            <Field label="stop">
+                                <Input model="stop" placeholder="hh:mm" input="stopTyped()" />
+                            </Field>
+                            <Field label="duration">
+                                <Input model="duration" placeholder="1h 30m" input="durationTyped()" />
+                            </Field>
                         </div>
-                    </div>
-                    <p class="field-error" x-cloak x-show="timeError" x-text="timeError"></p>
+                    </fieldset>
+                    <p class="field-error" x-cloak x-show="!readOnly && timeError" x-text="timeError"></p>
                     <p class="field-error" x-cloak x-show="error" x-text="error"></p>
                 </Modal>
             </form>

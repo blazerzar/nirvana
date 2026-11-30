@@ -390,10 +390,24 @@ mod tests {
             assert!(html.contains(r#"x-on:click="go('day', date)""#), "{html}");
             assert!(html.contains(r#"x-on:click="go('month', date)""#), "{html}");
             assert!(html.contains(r#"x-text="label""#), "{html}");
-            assert!(html.contains(r#"x-on:slot-added="added""#), "{html}");
+            assert!(html.contains(r#"x-on:slot-changed="changed""#), "{html}");
             assert!(html.contains(r#"x-on:click="adding = true""#), "{html}");
-            assert!(html.contains(r#"<template x-if="adding">"#), "{html}");
-            assert!(html.contains(r#"x-data="slotForm(day)""#), "{html}");
+            assert!(
+                html.contains(r#"<template x-if="adding || editing">"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"x-data="slotForm(day, editing)""#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"x-on:click="block.kind === 'running' || (editing = block.slot)""#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-bind:disabled="readOnly""#), "{html}");
+            assert!(html.contains(r#"x-bind:disabled="ticketLocked""#), "{html}");
+            assert!(html.contains(r#"x-on:input="durationTyped()""#), "{html}");
+            assert!(html.contains(r#"x-on:click="busy || remove()""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="connections.length &gt; 1">"#),
                 "{html}"

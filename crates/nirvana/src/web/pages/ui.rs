@@ -135,13 +135,15 @@ pub(super) fn Field(
 }
 
 /// A text input bound to the `model` expression, focused when it is shown
-/// with `autofocus`, showing its value in capitals with `uppercase`.
+/// with `autofocus`, showing its value in capitals with `uppercase`, that
+/// runs the optional `input` expression when it is typed in.
 #[component]
 pub(super) fn Input(
     model: &'static str,
     placeholder: &'static str,
     #[prop(optional)] autofocus: bool,
     #[prop(optional)] uppercase: bool,
+    #[prop(optional)] input: Option<&'static str>,
 ) -> impl IntoView {
     view! {
         <input
@@ -149,6 +151,7 @@ pub(super) fn Input(
             class:uppercase=uppercase
             type="text"
             x-model=model
+            x-on:input=input
             placeholder=placeholder
             x-init=autofocus.then_some("$nextTick(() => $el.focus())")
         />

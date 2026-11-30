@@ -61,6 +61,25 @@ function parseTime(text) {
   return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
 }
 
+/**
+ * Returns the seconds of `text` in hours, minutes and seconds, e.g.
+ * `1h 3m 30s`, `1h`, `45m` or `30s`, or null when it is not a positive
+ * duration.
+ */
+function parseDuration(text) {
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(
+    text.replace(/\s/g, ""),
+  );
+  if (match === null) {
+    return null;
+  }
+  const [hours, minutes, seconds] = match
+    .slice(1)
+    .map((part) => Number(part ?? 0));
+  const total = (hours * 60 + minutes) * 60 + seconds;
+  return total > 0 ? total : null;
+}
+
 /** Formats `minutes` after midnight as `hh:mm`. */
 function formatTime(minutes) {
   return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
@@ -200,6 +219,7 @@ document.addEventListener("alpine:init", () => {
     error: null,
     loaded: false,
     adding: false,
+    editing: null,
     duration,
     shortDay,
 
@@ -499,9 +519,10 @@ document.addEventListener("alpine:init", () => {
       this.go(this.view, date);
     },
 
-    /** Closes the add log drawer and loads the slots again. */
-    async added() {
+    /** Closes the log drawer and loads the slots again. */
+    async changed() {
       this.adding = false;
+      this.editing = null;
       this.error = null;
       try {
         const [unpublished] = await Promise.all([
@@ -553,39 +574,149 @@ document.addEventListener("alpine:init", () => {
   }));
 
   /**
-   * The form of a new slot on `day`, filled with the last full hour, since
-   * a slot cannot end in the future.
+   * The form of the stopped `slot`, or of a new slot on `day` filled with
+   * the last full hour, since a slot cannot end in the future. Typing a stop
+   * updates the duration and typing a duration moves the stop. Changing the
+   * start keeps the one typed last. An edit sends only the changed fields.
    */
-  Alpine.data("slotForm", (day) => {
+  Alpine.data("slotForm", (day, slot) => {
     const hour = Math.max(new Date().getHours(), 1);
     return {
-      ticket: "",
+      slot,
+      ticket: slot?.ticket.key ?? "",
       connection: "",
-      day: isoDate(day),
-      start: formatTime((hour - 1) * 60),
-      stop: formatTime(hour * 60),
+      day: isoDate(slot ? new Date(slot.started_at * 1000) : day),
+      start: slot ? clockTime(slot.started_at) : formatTime((hour - 1) * 60),
+      stop: slot ? clockTime(slot.stopped_at) : formatTime(hour * 60),
+      duration: duration(slot ? slot.elapsed : 60 * 60),
+      /** The field typed last of `stop` and `duration`, null before either. */
+      source: null,
+      initial: null,
+      publishedTo: [],
       error: null,
       busy: false,
+
+      async init() {
+        const connectionId = slot?.ticket.connection_id;
+        this.connection =
+          this.connections.find((connection) => connection.id === connectionId)
+            ?.name ?? "";
+        this.initial = {
+          ticket: this.ticket,
+          connection: this.connection,
+          day: this.day,
+          start: this.start,
+          stop: this.stop,
+          duration: this.duration,
+        };
+        if (this.readOnly) {
+          try {
+            const { targets } = await request("GET", `/slots/${slot.id}`);
+            this.publishedTo = targets
+              .filter((target) => target.state === "published")
+              .map((target) => target.connection);
+          } catch (error) {
+            this.error = error.message;
+          }
+        }
+      },
+
+      get title() {
+        return slot ? `slot #${slot.id}` : "add log";
+      },
+
+      /** Published slots cannot be changed. */
+      get readOnly() {
+        return slot?.publish_state === "published";
+      },
+
+      /** The ticket of a slot with publish entries cannot be changed. */
+      get ticketLocked() {
+        return slot !== null && slot.publish_state !== "unpublished";
+      },
+
+      get publishedText() {
+        const to =
+          this.publishedTo.length > 0
+            ? ` to ${this.publishedTo.join(", ")}`
+            : "";
+        return `published${to}. published logs are read-only.`;
+      },
 
       get dayLabel() {
         const day = parseDate(this.day);
         return day === null ? "" : dayLabel(day);
       },
 
-      get timeError() {
-        const start = parseTime(this.start);
-        const stop = parseTime(this.stop);
-        if (start === null || stop === null) {
-          return "use hh:mm";
+      /** The seconds of the duration, the exact ones of the slot while it is not typed. */
+      get durationSeconds() {
+        if (slot && this.duration === this.initial?.duration) {
+          return slot.elapsed;
         }
-        return stop > start ? null : "stop must be after start";
+        return parseDuration(this.duration);
       },
 
-      get durationText() {
-        if (this.timeError !== null) {
-          return "";
+      changed(field) {
+        return this.initial !== null && this[field] !== this.initial[field];
+      },
+
+      get timesChanged() {
+        return ["day", "start", "stop", "duration"].some((field) =>
+          this.changed(field),
+        );
+      },
+
+      startTyped() {
+        if (this.source === "duration") {
+          this.moveStop();
+        } else {
+          this.updateDuration();
         }
-        return duration((parseTime(this.stop) - parseTime(this.start)) * 60);
+      },
+
+      stopTyped() {
+        this.source = "stop";
+        this.updateDuration();
+      },
+
+      durationTyped() {
+        this.source = "duration";
+        this.moveStop();
+      },
+
+      updateDuration() {
+        const start = parseTime(this.start);
+        const stop = parseTime(this.stop);
+        if (start !== null && stop !== null && stop > start) {
+          this.duration = duration((stop - start) * 60);
+        }
+      },
+
+      moveStop() {
+        const start = parseTime(this.start);
+        const seconds = parseDuration(this.duration);
+        if (start !== null && seconds !== null) {
+          this.stop = formatTime(Math.floor(start + seconds / 60) % (24 * 60));
+        }
+      },
+
+      get timeError() {
+        if (slot && !this.timesChanged) {
+          return null;
+        }
+        if (parseTime(this.start) === null) {
+          return "use hh:mm";
+        }
+        if (this.source === "duration") {
+          return this.durationSeconds === null
+            ? "use e.g. 1h 3m 30s, 45m or 30s"
+            : null;
+        }
+        const stop = parseTime(this.stop);
+        if (stop === null) {
+          return "use hh:mm";
+        }
+        return stop > parseTime(this.start) ? null : "stop must be after start";
       },
 
       get valid() {
@@ -596,18 +727,52 @@ document.addEventListener("alpine:init", () => {
         );
       },
 
+      /** The fields to send, only the changed ones of an edit. */
+      body() {
+        const day = parseDate(this.day);
+        const body = {};
+        if (!slot || this.changed("ticket") || this.changed("connection")) {
+          body.ticket = this.ticket.trim();
+          body.connection = this.connection || undefined;
+        }
+        const moved = this.changed("day") || this.changed("start");
+        if (!slot || moved) {
+          body.started_at = timestamp(day, parseTime(this.start));
+        }
+        if (
+          this.source === "duration" &&
+          (!slot || moved || this.changed("duration"))
+        ) {
+          body.duration = this.durationSeconds;
+        } else if (!slot || this.changed("day") || this.changed("stop")) {
+          body.stopped_at = timestamp(day, parseTime(this.stop));
+        }
+        return body;
+      },
+
       async submit() {
         this.busy = true;
         this.error = null;
-        const day = parseDate(this.day);
         try {
-          const slot = await request("POST", "/slots", {
-            ticket: this.ticket.trim(),
-            connection: this.connection || undefined,
-            started_at: timestamp(day, parseTime(this.start)),
-            stopped_at: timestamp(day, parseTime(this.stop)),
-          });
-          this.$dispatch("slot-added", slot);
+          if (slot) {
+            await request("PATCH", `/slots/${slot.id}`, this.body());
+          } else {
+            await request("POST", "/slots", this.body());
+          }
+          this.$dispatch("slot-changed");
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.busy = false;
+        }
+      },
+
+      async remove() {
+        this.busy = true;
+        this.error = null;
+        try {
+          await request("DELETE", `/slots/${slot.id}`);
+          this.$dispatch("slot-changed");
         } catch (error) {
           this.error = error.message;
         } finally {

@@ -402,7 +402,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Timesheet: empty day view.
 - [x] Timesheet: fill month view.
 - [x] Timesheet: fill day view.
-- [ ] Timesheet: edit slot.
+- [x] Timesheet: edit slot.
 - [ ] Start building screens: settings.
 - [ ] Responsive layouts (below 1200 px and 720 px).
 - [ ] Separate profile settings from machine settings.

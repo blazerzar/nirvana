@@ -75,15 +75,8 @@
 
 .slot-times {
   display: grid;
-  grid-template-columns: 1fr 1fr 80px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--space-100);
-}
-
-.slot-duration {
-  display: block;
-  padding: var(--space-100) 0;
-  font-weight: var(--weight-semibold);
-  font-variant-numeric: tabular-nums;
 }
 
 .month {
@@ -431,6 +424,15 @@
   line-height: var(--line-height-default);
 }
 
+.block:not(.running) {
+  cursor: pointer;
+}
+
+.block:not(.running):hover {
+  z-index: 2;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .block.tall {
   justify-content: flex-start;
   padding: var(--space-075) var(--space-150);
@@ -658,4 +660,28 @@
 
 .day-add:active {
   background: var(--fill-pressed);
+}
+
+.slot-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.slot-notice {
+  display: flex;
+  gap: var(--space-075);
+  margin: 0 0 var(--space-200);
+  padding: var(--space-150);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-default);
+}
+
+.slot-delete {
+  margin-right: auto;
 }

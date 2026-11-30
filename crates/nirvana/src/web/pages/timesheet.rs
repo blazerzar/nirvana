@@ -207,12 +207,13 @@ fn Week() -> impl IntoView {
     }
 }
 
-/// The days of the shown week, each going to its day view.
+/// The total of the shown week and its days with their totals, each going to
+/// its day view.
 #[component]
 fn WeekHead() -> impl IntoView {
     view! {
         <div class="week-head">
-            <span></span>
+            <span class="week-total" x-text="weekTotal(week)"></span>
             <template x-for="cell in week" x-bind:key="cell.key">
                 <button
                     class="week-head-day"
@@ -220,9 +221,24 @@ fn WeekHead() -> impl IntoView {
                     x-bind:class="{ today: cell.today }"
                     x-on:click="go('day', cell.today ? null : cell.date)"
                 >
-                    <span x-text="shortDay(cell.date)"></span>
-                    <span class="week-day-today" x-show="cell.today">
-                        "today"
+                    <span class="week-day-head">
+                        <span x-text="shortDay(cell.date)"></span>
+                        <span class="week-day-today" x-show="cell.today">
+                            "today"
+                        </span>
+                    </span>
+                    <span class="week-head-facts">
+                        <span
+                            class="week-day-total"
+                            x-bind:class="{ empty: !totals[cell.key] }"
+                            x-text="totals[cell.key] ? duration(totals[cell.key].seconds) : '—'"
+                        ></span>
+                        <span
+                            class="week-day-mark"
+                            x-show="totals[cell.key]"
+                            x-bind:class="{ unpublished: totals[cell.key]?.unpublished }"
+                            x-text="totals[cell.key]?.unpublished ? '● unpublished' : '✓'"
+                        ></span>
                     </span>
                 </button>
             </template>
@@ -230,7 +246,7 @@ fn WeekHead() -> impl IntoView {
     }
 }
 
-/// The hours of the days of the shown week with the now line.
+/// The hours of the days of the shown week with their slots and the now line.
 #[component]
 fn WeekBody() -> impl IntoView {
     view! {
@@ -241,6 +257,7 @@ fn WeekBody() -> impl IntoView {
             <Hours />
             <template x-for="(cell, index) in week" x-bind:key="cell.key">
                 <div class="timeline-lane" x-bind:class="{ weekend: index >= 5 }">
+                    <WeekBlocks />
                     <div
                         class="now-line"
                         x-show="cell.today && nowOffset !== null"
@@ -249,6 +266,31 @@ fn WeekBody() -> impl IntoView {
                 </div>
             </template>
         </div>
+    }
+}
+
+/// The slots of the day of `cell`, each opening the edit drawer unless it is
+/// running.
+#[component]
+fn WeekBlocks() -> impl IntoView {
+    view! {
+        <template x-for="block in shape(cell)" x-bind:key="block.slot.id">
+            <div
+                class="block week-block"
+                x-bind:class="[block.kind, block.minutes >= 30 ? 'tall' : '']"
+                x-bind:title="`${block.slot.ticket.key} ${block.slot.ticket.title} · ${timeRange(block.slot)}`"
+                x-on:click="block.kind === 'running' || (editing = block.slot)"
+                x-bind:style="{ top: `${block.offset}%`, height: `calc(${block.size}% - 2px)` }"
+            >
+                <span class="block-row">
+                    <span class="block-key" x-text="block.slot.ticket.key"></span>
+                    <span class="block-time" x-text="timeRange(block.slot)"></span>
+                </span>
+                <template x-if="block.minutes >= 30">
+                    <span class="week-block-title" x-text="block.slot.ticket.title"></span>
+                </template>
+            </div>
+        </template>
     }
 }
 

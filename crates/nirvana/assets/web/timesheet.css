@@ -438,14 +438,24 @@
 }
 
 .week-head {
+  flex-shrink: 0;
   overflow-y: hidden;
   border-bottom: 1px solid var(--border-default);
 }
 
+.week-total {
+  padding: var(--space-100);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .week-head-day {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-075);
+  flex-direction: column;
+  gap: var(--space-025);
   min-width: 0;
   padding: var(--space-100) var(--space-150);
   border: 0;
@@ -476,6 +486,23 @@
 .week-head-day:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: -2px;
+}
+
+.week-head-facts {
+  display: flex;
+  gap: var(--space-075);
+  min-width: 0;
+}
+
+.week-head-facts > .empty {
+  color: var(--text-disabled);
+}
+
+.week-head-facts > .week-day-mark {
+  min-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .week-body {
@@ -542,6 +569,26 @@
   border-color: var(--border-accent);
   background: var(--fill-accent);
   color: var(--text-on-accent);
+}
+
+.week-block {
+  right: var(--space-050);
+  left: var(--space-050);
+  gap: 0;
+  padding: 0 var(--space-075);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-none);
+}
+
+.week-block.tall {
+  padding: var(--space-025) var(--space-075);
+  line-height: var(--line-height-snug);
+}
+
+.week-block-title {
+  overflow: hidden;
+  opacity: 0.85;
+  overflow-wrap: anywhere;
 }
 
 .block-row {

@@ -441,6 +441,8 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(r#"x-for="(cell, index) in week""#), "{html}");
+            assert!(html.contains(r#"x-text="weekTotal(week)""#), "{html}");
+            assert!(html.contains(r#"x-for="block in shape(cell)""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="totals[cell.key]">"#),
                 "{html}"

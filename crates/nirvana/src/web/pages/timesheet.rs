@@ -8,7 +8,7 @@ const LEGEND: [&str; 3] = ["published", "unpublished", "running"];
 
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const HOURS: std::ops::Range<u32> = 8..20;
+const HOURS: std::ops::Range<u32> = 0..24;
 
 /// The timesheet of the active profile, by day or by month.
 #[component]
@@ -140,7 +140,11 @@ fn WeekStrip() -> impl IntoView {
 #[component]
 fn Timeline() -> impl IntoView {
     view! {
-        <div class="timeline" x-bind:class="{ weekend }">
+        <div
+            class="timeline"
+            x-bind:class="{ weekend }"
+            x-init="openTimeline($el); $watch('opening', () => openTimeline($el))"
+        >
             <div class="timeline-hours">
                 {HOURS
                     .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })

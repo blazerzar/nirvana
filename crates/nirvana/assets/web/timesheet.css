@@ -342,8 +342,21 @@
   background: var(--border-accent);
 }
 
+.content:has(.day-body),
+.content div:has(.day-body) {
+  display: flex;
+  flex-direction: column;
+}
+
+.content div:has(.day-body),
+.day-body {
+  flex: 1;
+  min-height: 0;
+}
+
 .day-body {
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) 320px;
   align-items: start;
   gap: var(--space-300);
@@ -352,7 +365,9 @@
 .timeline {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
-  overflow: hidden;
+  height: calc(10 * 60px + 2 * 10px);
+  max-height: 100%;
+  overflow-y: auto;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   background: var(--bg-raised);
@@ -381,9 +396,9 @@
 .timeline-lane {
   --workday: linear-gradient(
     to bottom,
-    var(--bg-default) 0 60px,
-    var(--bg-raised) 60px 540px,
-    var(--bg-default) 540px
+    var(--bg-default) 0 540px,
+    var(--bg-raised) 540px 1020px,
+    var(--bg-default) 1020px
   );
   position: relative;
   background-image:

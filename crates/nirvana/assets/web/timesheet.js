@@ -4,8 +4,11 @@ const PREFIX = "/timesheet/";
 const VIEWS = ["day", "month"];
 
 /** The first and the last minute of the day timeline. */
-const DAY_START = 8 * 60;
-const DAY_END = 20 * 60;
+const DAY_START = 0;
+const DAY_END = 24 * 60;
+
+/** The hour the day timeline opens at when the day has no earlier slots. */
+const OPENING_HOUR = 8;
 
 /** The expected work of a day, fixed until profile settings exist. */
 const EXPECTED_SECONDS = 8 * 60 * 60;
@@ -349,6 +352,27 @@ document.addEventListener("alpine:init", () => {
     get blocks() {
       const key = isoDate(this.day);
       return place(this.slotsOn(key), key, this.nowSeconds);
+    },
+
+    /** The hour the day timeline opens at, the opening hour or the hour of an earlier slot. */
+    get openingHour() {
+      const key = isoDate(this.day);
+      const starts = this.slotsOn(key).map((slot) =>
+        dayMinutes(slot.started_at, key),
+      );
+      return Math.floor(Math.min(OPENING_HOUR * 60, ...starts) / 60);
+    },
+
+    /** Changes when the day timeline should scroll to its opening hour again. */
+    get opening() {
+      return `${this.loaded} ${isoDate(this.day)} ${this.openingHour}`;
+    },
+
+    /** Scrolls the day `timeline` to its opening hour. */
+    openTimeline(timeline) {
+      this.$nextTick(() => {
+        timeline.scrollTop = this.openingHour * 60 - 10;
+      });
     },
 
     seconds(slot) {

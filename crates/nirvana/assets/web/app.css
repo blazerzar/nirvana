@@ -195,6 +195,10 @@ body {
   max-width: 100%;
 }
 
+.overlay.wide .modal {
+  width: 600px;
+}
+
 .modal-head {
   display: flex;
   align-items: flex-start;

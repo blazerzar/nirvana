@@ -1,6 +1,8 @@
 use leptos::prelude::*;
 
-use crate::web::pages::connection::{ConnectionSettings, storages};
+use crate::web::pages::connection::{
+    ConnectionFields, ConnectionSettings, ConnectionTest, storages,
+};
 use crate::web::pages::ui::{
     Button, Field, Input, Modal, Overlay, PageHead, SecretInput, Seg, Toggle,
 };
@@ -18,6 +20,7 @@ pub(super) fn Profiles(keyring: bool) -> impl IntoView {
             x-on:profile-created="created($event.detail.name)"
             x-on:profile-deleted="deleted"
             x-on:connection-removed="removed"
+            x-on:connection-added="added"
         >
             <PageHead
                 title="Profiles"
@@ -33,6 +36,7 @@ pub(super) fn Profiles(keyring: bool) -> impl IntoView {
             <NewProfile />
             <DeleteProfile />
             <RemoveConnection />
+            <AddConnection storages />
         </div>
     }
 }
@@ -134,7 +138,15 @@ fn ProfileName() -> impl IntoView {
 fn Connections(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
     view! {
         <div class="profile-body">
-            <div class="section-label">"connections"</div>
+            <div class="connections-head">
+                <div class="section-label">"connections"</div>
+                <template x-if="viewed?.active">
+                    <Button
+                        label="+ add connection"
+                        click="busy || loading || (adding = true)"
+                    />
+                </template>
+            </div>
             <p class="connections-empty" x-cloak x-show="connections?.length === 0">
                 "no connections yet. slots in "
                 <b x-text="viewing"></b>
@@ -166,7 +178,7 @@ fn ConnectionCard(storages: &'static [(&'static str, &'static str)]) -> impl Int
                     <ConnectionActions />
                 </template>
             </div>
-            <ConnectionTest />
+            <TestResult />
             <template x-if="open && viewed?.active">
                 <ConnectionEdit storages />
             </template>
@@ -217,7 +229,7 @@ fn ConnectionActions() -> impl IntoView {
 }
 
 #[component]
-fn ConnectionTest() -> impl IntoView {
+fn TestResult() -> impl IntoView {
     view! {
         <div class="connection-test" x-cloak x-show="test !== null">
             <span x-show="test === 'testing'">
@@ -317,6 +329,41 @@ fn SignIn() -> impl IntoView {
                 </Field>
             </template>
         </div>
+    }
+    .into_any()
+}
+
+#[component]
+fn AddConnection(storages: &'static [(&'static str, &'static str)]) -> impl IntoView {
+    let (storage, _) = storages[0];
+    view! {
+        <Overlay
+            show="adding"
+            data=format!("connectionForm({{ requireTest: false, storage: '{storage}' }})")
+            close="adding = false"
+            wide=true
+        >
+            <form x-on:submit.prevent="canSave && save()">
+                <Modal
+                    title="add connection"
+                    title_text="`add connection to ${viewing}`"
+                    sub="tokens and keys go to your OS keyring unless you choose plain text."
+                    close="busy || (adding = false)"
+                    footer=view! {
+                        <ConnectionTest />
+                        <Button label="cancel" click="busy || (adding = false)" />
+                        <Button
+                            label="save connection"
+                            primary=true
+                            submit=true
+                            disabled="!canSave"
+                        />
+                    }
+                >
+                    <ConnectionFields storages />
+                </Modal>
+            </form>
+        </Overlay>
     }
     .into_any()
 }

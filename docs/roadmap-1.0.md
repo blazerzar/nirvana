@@ -391,7 +391,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [ ] Redirect to setup when there is no profile or connection.
 - [x] Profiles page, sidebar nav links, new and delete profile modals.
 - [x] List connections of any profile.
-- [ ] Connections on the profiles page: list, test, settings, add, remove.
+- [x] Connections on the profiles page: list, test, settings, add, remove.
       Connections of other profiles are read only.
 - [x] Connection form on the profiles page: name, host, email, token, storage
       and settings saved together. Profile rename.

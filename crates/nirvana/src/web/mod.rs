@@ -337,6 +337,10 @@ mod tests {
                 html.contains(r#"x-data="removeConnection(removing)""#),
                 "{html}"
             );
+            assert!(
+                html.contains(r#"x-data="connectionForm({ requireTest: false, storage: '"#),
+                "{html}"
+            );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
             assert!(
                 html.contains(r#"<template x-if="!$store.auth.missing">"#),

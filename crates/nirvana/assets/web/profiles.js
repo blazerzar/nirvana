@@ -1,4 +1,5 @@
 import { api } from "/api.js";
+import "/forms/connection.js";
 import "/forms/profile.js";
 
 const PREFIX = "/profiles/";
@@ -34,6 +35,7 @@ document.addEventListener("alpine:init", () => {
     creating: false,
     deleting: false,
     removing: null,
+    adding: false,
     renaming: null,
     renameError: null,
 
@@ -182,6 +184,12 @@ document.addEventListener("alpine:init", () => {
     async deleted() {
       this.deleting = false;
       await this.load(null);
+    },
+
+    /** Closes the add connection modal and loads the connections again. */
+    async added() {
+      this.adding = false;
+      await this.view(this.viewing);
     },
 
     /** Closes the remove modal and loads the connections again. */

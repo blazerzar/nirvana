@@ -43,13 +43,14 @@ pub(super) fn Keyed(children: Children) -> impl IntoView {
 /// A scrim over the page with its children in the middle, shown while the
 /// `show` expression is true, with the `data` component around them.
 /// Clicking the scrim or pressing Escape runs the `close` expression, unless
-/// the component is `busy`. The children are created again each time it
-/// opens.
+/// the component is `busy`. A `wide` overlay has a wider modal. The children
+/// are created again each time it opens.
 #[component]
 pub(super) fn Overlay(
     show: &'static str,
-    data: &'static str,
+    #[prop(into)] data: String,
     close: &'static str,
+    #[prop(optional)] wide: bool,
     children: Children,
 ) -> impl IntoView {
     let close = format!("busy || ({close})");
@@ -57,6 +58,7 @@ pub(super) fn Overlay(
         <template x-if=show>
             <div
                 class="overlay"
+                class:wide=wide
                 x-data=data
                 x-on:click.self=close.clone()
                 x-on:keydown.escape.window=close

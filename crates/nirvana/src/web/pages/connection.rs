@@ -94,13 +94,15 @@ fn LinearFields(storages: &'static [(&'static str, &'static str)]) -> impl IntoV
             <Field label="name">
                 <Input model="name" placeholder="e.g. lumen" />
             </Field>
+            <Field label="workspace url">
+                <Input model="host" placeholder="https://linear.app/workspace" />
+            </Field>
+        </div>
+        <div class="field-row">
             <Field label="personal API key">
                 <SecretInput model="token" placeholder="lin_api_…" />
             </Field>
         </div>
-        <Field label="workspace url">
-            <Input model="host" placeholder="https://linear.app/your-workspace" />
-        </Field>
         <Seg label="store the API key in" model="storage" options=storages />
     }
 }
@@ -131,7 +133,7 @@ fn LinearSettings() -> impl IntoView {
     view! {
         <Toggle
             label="publish time to Linear"
-            sub="Linear has no worklogs, so time is posted as a comment on the issue. off: ticket names only."
+            sub="off: ticket names only. Linear has no worklogs, so time is posted as a comment on the issue."
             model="publish"
             busy="busy"
         />

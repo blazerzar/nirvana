@@ -10,18 +10,22 @@ pub(super) fn KeyNotice() -> impl IntoView {
     }
 }
 
-/// The title of a page with its description and the page's actions.
+/// The title of a page with its description and the page's actions. The
+/// optional `sub_text` expression replaces the description.
 #[component]
 pub(super) fn PageHead(
     title: &'static str,
     sub: &'static str,
+    #[prop(optional)] sub_text: Option<&'static str>,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
         <div class="page-head">
             <div class="page-heading">
                 <h1 class="page-title">{title}</h1>
-                <p class="page-sub">{sub}</p>
+                <p class="page-sub" x-text=sub_text>
+                    {sub}
+                </p>
             </div>
             {children.map(|children| children())}
         </div>

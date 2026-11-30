@@ -22,3 +22,15 @@ export async function api(method, path, body) {
   }
   return response;
 }
+
+/**
+ * Calls the API and returns the response body, or null without one. Throws
+ * the error of a failed call.
+ */
+export async function request(method, path, body) {
+  const response = await api(method, path, body);
+  if (!response.ok) {
+    throw new Error((await response.json()).error);
+  }
+  return response.status === 204 ? null : response.json();
+}

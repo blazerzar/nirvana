@@ -41,6 +41,12 @@ pub(crate) const PROFILES: &str = "/profiles";
 /// The route of the profiles page with a profile.
 const PROFILE: &str = "/profiles/{name}";
 
+/// The path of the timesheet.
+pub(crate) const TIMESHEET: &str = "/timesheet";
+
+/// The route of a timesheet view.
+const TIMESHEET_VIEW: &str = "/timesheet/{view}";
+
 /// The path of the setup wizard.
 pub(crate) const SETUP: &str = "/setup";
 
@@ -85,6 +91,9 @@ fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
         .merge(assets::router())
         .route(PROFILES, get(pages::profiles))
         .route(PROFILE, get(pages::profiles))
+        .route(HOME, get(pages::timesheet))
+        .route(TIMESHEET, get(pages::timesheet))
+        .route(TIMESHEET_VIEW, get(pages::timesheet))
         .route(SETUP, get(pages::setup))
         .fallback(get(pages::home))
         .layer(middleware::from_fn_with_state(
@@ -97,7 +106,7 @@ fn router(nirvana: Arc<Nirvana>, port: u16, key: SecretString) -> Router {
 #[cfg(test)]
 mod tests {
     use axum::body::{Body, to_bytes};
-    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN};
+    use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, CONTENT_TYPE, HOST, ORIGIN};
     use axum::http::{Request, StatusCode};
     use axum::response::Response;
     use tower::ServiceExt;
@@ -247,6 +256,11 @@ mod tests {
             "/profiles.js",
             "/setup.css",
             "/setup.js",
+            "/timesheet",
+            "/timesheet/day",
+            "/timesheet/month",
+            "/timesheet.css",
+            "/timesheet.js",
         ] {
             let response = get(HOST_VALUE, path).await;
 
@@ -350,6 +364,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn renders_timesheet_in_shell() {
+        for path in [HOME, TIMESHEET, "/timesheet/day", "/timesheet/month"] {
+            let response = get(HOST_VALUE, path).await;
+
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            let html = body(response).await;
+            assert!(html.contains(r#"class="sidebar""#), "{html}");
+            assert!(
+                html.contains(r#"<a href="/timesheet" class="nav-item active">"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"<script type="module" src="/timesheet.js"></script>"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"<link rel="stylesheet" href="/timesheet.css">"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"x-data="timesheet" x-cloak x-show="loaded""#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-on:click="go('day', date)""#), "{html}");
+            assert!(html.contains(r#"x-on:click="go('month', date)""#), "{html}");
+            assert!(html.contains(r#"x-text="label""#), "{html}");
+            assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
+        }
+    }
+
+    #[tokio::test]
     async fn renders_setup_without_sidebar() {
         let response = get(HOST_VALUE, "/setup").await;
 
@@ -391,6 +436,20 @@ mod tests {
 
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         assert_eq!(body(response).await, r#"{"error":"not found"}"#);
+    }
+
+    #[tokio::test]
+    async fn lets_browser_keep_fonts_and_images() {
+        for path in ["/fonts/Inter/Bold.ttf", "/logo.svg"] {
+            let response = get(HOST_VALUE, path).await;
+
+            assert_eq!(response.headers()[CACHE_CONTROL], "max-age=86400", "{path}");
+        }
+        for path in ["/app.css", "/app.js", "/timesheet.js"] {
+            let response = get(HOST_VALUE, path).await;
+
+            assert_eq!(response.headers()[CACHE_CONTROL], "no-cache", "{path}");
+        }
     }
 
     #[tokio::test]

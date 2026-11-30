@@ -1,4 +1,4 @@
-import { api } from "/api.js";
+import { request } from "/api.js";
 import "/forms/connection.js";
 import "/forms/profile.js";
 
@@ -58,13 +58,7 @@ document.addEventListener("alpine:init", () => {
     async load(name = this.viewing ?? nameInPath()) {
       this.loading = true;
       try {
-        const response = await api("GET", "/profiles");
-        const body = await response.json();
-        if (!response.ok) {
-          this.error = body.error;
-          return;
-        }
-        await this.select(name, body);
+        await this.select(name, await request("GET", "/profiles"));
       } catch (error) {
         this.error = error.message;
       } finally {
@@ -84,17 +78,10 @@ document.addEventListener("alpine:init", () => {
       let error = null;
       if (name !== null) {
         try {
-          const response = await api(
+          connections = await request(
             "GET",
             `/connections?profile=${encodeURIComponent(name)}`,
           );
-          const body = await response.json();
-          if (response.ok) {
-            connections = body;
-          } else {
-            connections = null;
-            error = body.error;
-          }
         } catch (failure) {
           connections = null;
           error = failure.message;
@@ -211,15 +198,13 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.renameError = null;
       try {
-        const response = await api(
+        await request(
           "PATCH",
           `/profiles/${encodeURIComponent(this.viewing)}`,
-          { name },
+          {
+            name,
+          },
         );
-        if (!response.ok) {
-          this.renameError = (await response.json()).error;
-          return;
-        }
         this.renaming = null;
         history.replaceState(null, "", this.href(name));
         await this.load(name);
@@ -234,14 +219,7 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.error = null;
       try {
-        const response = await api(
-          "POST",
-          `/profiles/${encodeURIComponent(name)}/switch`,
-        );
-        if (!response.ok) {
-          this.error = (await response.json()).error;
-          return;
-        }
+        await request("POST", `/profiles/${encodeURIComponent(name)}/switch`);
         await this.load();
       } catch (error) {
         this.error = error.message;
@@ -265,14 +243,7 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.error = null;
       try {
-        const response = await api(
-          "DELETE",
-          `/profiles/${encodeURIComponent(this.name)}`,
-        );
-        if (!response.ok) {
-          this.error = (await response.json()).error;
-          return;
-        }
+        await request("DELETE", `/profiles/${encodeURIComponent(this.name)}`);
         this.$dispatch("profile-deleted");
       } catch (error) {
         this.error = error.message;
@@ -451,27 +422,27 @@ document.addEventListener("alpine:init", () => {
       const steps = [];
       if (Object.keys(edit).length > 0) {
         steps.push(async () => {
-          await this.send("PATCH", this.path(name), edit);
+          await request("PATCH", this.path(name), edit);
           name = edit.name ?? name;
         });
       }
       if (this.tokenChanged) {
         const token = this.token.trim();
         steps.push(async () => {
-          await this.send("PUT", this.credential(name), { token });
+          await request("PUT", this.credential(name), { token });
           this.token = "";
         });
       }
       if (this.storage !== this.connection.storage) {
         const to = this.storage;
         steps.push(() =>
-          this.send("POST", this.credential(name, "/move"), { to }),
+          request("POST", this.credential(name, "/move"), { to }),
         );
       }
       if (this.settingsChanged) {
         const settings = this.settings;
         steps.push(() =>
-          this.send("PATCH", this.path(name, "/settings"), settings),
+          request("PATCH", this.path(name, "/settings"), settings),
         );
       }
       try {
@@ -494,21 +465,13 @@ document.addEventListener("alpine:init", () => {
       }
     },
 
-    /** Sends a request and throws its error when it fails. */
-    async send(method, path, body) {
-      const response = await api(method, path, body);
-      if (!response.ok) {
-        throw new Error((await response.json()).error);
-      }
-    },
-
     async runTest() {
       this.test = "testing";
       this.testError = null;
       const started = performance.now();
       let error = null;
       try {
-        await this.send("POST", this.path(this.connection.name, "/test"));
+        await request("POST", this.path(this.connection.name, "/test"));
       } catch (failure) {
         error = failure.message;
       }
@@ -528,14 +491,10 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.error = null;
       try {
-        const response = await api(
+        await request(
           "DELETE",
           `/connections/${encodeURIComponent(this.name)}?with_tickets=${this.withTickets}`,
         );
-        if (!response.ok) {
-          this.error = (await response.json()).error;
-          return;
-        }
         this.$dispatch("connection-removed");
       } catch (error) {
         this.error = error.message;

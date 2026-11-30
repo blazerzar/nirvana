@@ -1,4 +1,4 @@
-import { api } from "/api.js";
+import { request } from "/api.js";
 
 const DEFAULT_SETTINGS = {
   jira: { publish: true, squash: false },
@@ -82,14 +82,7 @@ document.addEventListener("alpine:init", () => {
       const started = performance.now();
       let error = null;
       try {
-        const response = await api(
-          "POST",
-          "/connection-tests",
-          this.connection(),
-        );
-        if (!response.ok) {
-          error = (await response.json()).error;
-        }
+        await request("POST", "/connection-tests", this.connection());
       } catch (failure) {
         error = failure.message;
       }
@@ -105,19 +98,14 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.error = null;
       try {
-        const response = await api("POST", "/connections", {
+        const connection = await request("POST", "/connections", {
           ...this.connection(),
           name: this.name.trim(),
           storage: this.storage,
           publish: this.publish,
           squash: this.squash,
         });
-        const body = await response.json();
-        if (!response.ok) {
-          this.error = body.error;
-          return;
-        }
-        this.$dispatch("connection-added", { ...body, ms: this.ms });
+        this.$dispatch("connection-added", { ...connection, ms: this.ms });
       } catch (error) {
         this.error = error.message;
       } finally {

@@ -1,4 +1,4 @@
-import { api } from "/api.js";
+import { request } from "/api.js";
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("profileForm", ({ switch: switchTo }) => ({
@@ -14,16 +14,11 @@ document.addEventListener("alpine:init", () => {
       this.busy = true;
       this.error = null;
       try {
-        const response = await api("POST", "/profiles", {
+        const profile = await request("POST", "/profiles", {
           name: this.name.trim(),
           switch: switchTo,
         });
-        const body = await response.json();
-        if (response.ok) {
-          this.$dispatch("profile-created", body);
-        } else {
-          this.error = body.error;
-        }
+        this.$dispatch("profile-created", profile);
       } catch (error) {
         this.error = error.message;
       } finally {

@@ -15,3 +15,28 @@ document.addEventListener("alpine:initialized", () => {
     api("GET", "/info");
   }
 });
+
+const currentNavItem = document.querySelector(".nav-item.active");
+
+function markNavItem(item) {
+  for (const navItem of document.querySelectorAll(".nav-item")) {
+    navItem.classList.toggle("active", navItem === item);
+  }
+}
+
+/** Keeps a clicked nav item marked while its page loads. */
+document.querySelector(".nav")?.addEventListener("click", (event) => {
+  const item = event.target.closest(".nav-item");
+  const newTab =
+    event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  if (item !== null && event.button === 0 && !newTab) {
+    markNavItem(item);
+  }
+});
+
+/** Marks the current page again when the browser restores it from history. */
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) {
+    markNavItem(currentNavItem);
+  }
+});

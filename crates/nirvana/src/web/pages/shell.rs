@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
-use crate::web::PROFILES;
 use crate::web::pages::ui::{KeyNotice, Keyed};
+use crate::web::{PROFILES, TIMESHEET};
 
 /// The sidebar and the content pane around a page, with the nav link to the
 /// `current` path marked.
@@ -31,10 +31,8 @@ fn Sidebar(current: Option<&'static str>) -> impl IntoView {
                 <span class="tag">"web"</span>
             </div>
             <div class="nav">
-                <NavItem label="Timesheet" />
-                <NavItem label="Tickets" />
+                <NavItem label="Timesheet" href=TIMESHEET current />
                 <NavItem label="Profiles" href=PROFILES current />
-                <NavItem label="Settings" />
             </div>
         </nav>
     }
@@ -43,10 +41,10 @@ fn Sidebar(current: Option<&'static str>) -> impl IntoView {
 #[component]
 fn NavItem(
     label: &'static str,
-    #[prop(optional)] href: Option<&'static str>,
+    href: &'static str,
     #[prop(optional_no_strip)] current: Option<&'static str>,
 ) -> impl IntoView {
-    let active = href.is_some() && href == current;
+    let active = current == Some(href);
     view! {
         <a class="nav-item" class:active=active href=href>
             {label}

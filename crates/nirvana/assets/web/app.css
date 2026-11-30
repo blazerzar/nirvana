@@ -106,12 +106,12 @@ body {
   white-space: nowrap;
 }
 
-.nav-item[href]:hover {
+.nav-item:hover {
   background: var(--fill-hover);
   color: var(--text-primary);
 }
 
-.nav-item[href]:active {
+.nav-item:active {
   background: var(--fill-pressed);
 }
 

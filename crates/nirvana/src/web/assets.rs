@@ -1,11 +1,11 @@
 use axum::Router;
-use axum::http::header::CONTENT_TYPE;
+use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::routing::get;
 
 use crate::tokens::tokens_css;
 
 /// Path, content type and contents of each embedded file.
-const FILES: [(&str, &str, &[u8]); 16] = [
+const FILES: [(&str, &str, &[u8]); 18] = [
     (
         "/app.css",
         "text/css",
@@ -52,6 +52,16 @@ const FILES: [(&str, &str, &[u8]); 16] = [
         include_bytes!("../../assets/web/setup.js"),
     ),
     (
+        "/timesheet.css",
+        "text/css",
+        include_bytes!("../../assets/web/timesheet.css"),
+    ),
+    (
+        "/timesheet.js",
+        "text/javascript",
+        include_bytes!("../../assets/web/timesheet.js"),
+    ),
+    (
         "/logo.svg",
         "image/svg+xml",
         include_bytes!("../../assets/logo.svg"),
@@ -88,6 +98,17 @@ const FILES: [(&str, &str, &[u8]); 16] = [
     ),
 ];
 
+/// Lets the browser keep fonts and images for a day, so a page load can use
+/// them before its first paint. Scripts and styles are checked on every load,
+/// so a new version applies right away.
+fn cache_control(content_type: &str) -> &'static str {
+    if content_type.starts_with("font/") || content_type.starts_with("image/") {
+        "max-age=86400"
+    } else {
+        "no-cache"
+    }
+}
+
 pub(super) fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
     let tokens = Router::new().route(
         "/tokens.css",
@@ -98,7 +119,13 @@ pub(super) fn router<S: Clone + Send + Sync + 'static>() -> Router<S> {
         .fold(tokens, |router, (path, content_type, contents)| {
             router.route(
                 path,
-                get(move || async move { ([(CONTENT_TYPE, content_type)], contents) }),
+                get(move || async move {
+                    let headers = [
+                        (CONTENT_TYPE, content_type),
+                        (CACHE_CONTROL, cache_control(content_type)),
+                    ];
+                    (headers, contents)
+                }),
             )
         })
 }

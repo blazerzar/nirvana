@@ -2,6 +2,7 @@ mod connection;
 mod profiles;
 mod setup;
 mod shell;
+mod timesheet;
 mod ui;
 
 use std::sync::Arc;
@@ -11,10 +12,11 @@ use axum::response::Html;
 use leptos::prelude::*;
 use nirvana_core::Nirvana;
 
-use crate::web::PROFILES;
 use crate::web::pages::profiles::Profiles;
 use crate::web::pages::setup::Setup;
 use crate::web::pages::shell::Shell;
+use crate::web::pages::timesheet::Timesheet;
+use crate::web::{PROFILES, TIMESHEET};
 
 /// Renders a full HTML document with `title`, the page's `styles`, module
 /// `scripts` and `body`.
@@ -64,6 +66,19 @@ pub(super) async fn profiles(State(nirvana): State<Arc<Nirvana>>) -> Html<String
         view! {
             <Shell current=PROFILES>
                 <Profiles keyring />
+            </Shell>
+        },
+    )
+}
+
+pub(super) async fn timesheet() -> Html<String> {
+    page(
+        "Timesheet",
+        &["/timesheet.css"],
+        &["/timesheet.js"],
+        view! {
+            <Shell current=TIMESHEET>
+                <Timesheet />
             </Shell>
         },
     )

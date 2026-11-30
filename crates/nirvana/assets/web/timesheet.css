@@ -89,7 +89,7 @@
 .month {
   overflow: hidden;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-raised);
 }
 
@@ -168,4 +168,172 @@
 .month-week {
   border-left: 1px solid var(--border-default);
   text-align: right;
+}
+
+.week-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-100);
+  margin-bottom: var(--space-150);
+}
+
+.week-day {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-075);
+  padding: var(--space-100) var(--space-150);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-height-default);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.week-day:hover {
+  background: var(--fill-hover);
+}
+
+.week-day:active {
+  background: var(--fill-pressed);
+}
+
+.week-day:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.week-day.active {
+  border-color: var(--border-accent);
+  background: var(--fill-accent-subtle);
+  color: var(--text-accent);
+}
+
+.week-day-today {
+  color: var(--text-accent);
+  font-size: var(--font-size-xs2);
+  font-weight: var(--weight-regular);
+  line-height: var(--line-height-snug);
+}
+
+.day-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: var(--space-300);
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.timeline-hours {
+  border-right: 1px solid var(--border-default);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs2);
+  line-height: var(--line-height-snug);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-hour {
+  display: block;
+  height: 60px;
+  padding-right: var(--space-100);
+  transform: translateY(-7px);
+}
+
+.timeline-hour:first-child {
+  visibility: hidden;
+}
+
+.timeline-lane {
+  --workday: linear-gradient(
+    to bottom,
+    var(--bg-default) 0 60px,
+    var(--bg-raised) 60px 540px,
+    var(--bg-default) 540px
+  );
+  position: relative;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      var(--border-default) 0 1px,
+      transparent 1px 60px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 30px,
+      var(--bg-muted) 30px 31px,
+      transparent 31px 60px
+    ),
+    var(--workday);
+}
+
+.timeline.weekend .timeline-lane {
+  --workday: linear-gradient(var(--bg-default), var(--bg-default));
+}
+
+.now-line {
+  position: absolute;
+  right: 0;
+  left: -1px;
+  border-top: 2px solid var(--status-danger);
+  pointer-events: none;
+}
+
+.now-line::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--status-danger);
+}
+
+.day-rail {
+  display: flex;
+  position: sticky;
+  top: 0;
+  flex-direction: column;
+  gap: var(--space-150);
+}
+
+.day-card {
+  padding: var(--space-150) var(--space-200);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+}
+
+.day-add {
+  padding: var(--space-150);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-default);
+  cursor: pointer;
+}
+
+.day-add:hover {
+  background: var(--fill-hover);
+  color: var(--text-primary);
+}
+
+.day-add:active {
+  background: var(--fill-pressed);
 }

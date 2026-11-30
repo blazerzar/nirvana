@@ -399,7 +399,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       unpublished total, day / month switch and period navigation.
 - [x] Timesheet: add log button and drawer.
 - [x] Timesheet: empty month view.
-- [ ] Timesheet: empty day view.
+- [x] Timesheet: empty day view.
 - [ ] Timesheet: fill month view.
 - [ ] Timesheet: fill day view.
 - [ ] Timesheet: edit slot.

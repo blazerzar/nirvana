@@ -8,6 +8,8 @@ const LEGEND: [&str; 3] = ["published", "unpublished", "running"];
 
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const HOURS: std::ops::Range<u32> = 8..20;
+
 /// The timesheet of the active profile, by day or by month.
 #[component]
 pub(super) fn Timesheet() -> impl IntoView {
@@ -23,6 +25,7 @@ pub(super) fn Timesheet() -> impl IntoView {
             </PageHead>
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <Controls />
+            <Day />
             <Month />
             <AddLog />
         </div>
@@ -70,6 +73,53 @@ fn Controls() -> impl IntoView {
                     .collect_view()}
             </span>
         </div>
+    }
+}
+
+/// The days of the shown week, the timeline of the shown day and its summary.
+#[component]
+fn Day() -> impl IntoView {
+    view! {
+        <template x-if="view === 'day'">
+            <div>
+                <div class="week-strip">
+                    <template x-for="cell in week" x-bind:key="cell.key">
+                        <button
+                            class="week-day"
+                            type="button"
+                            x-bind:class="{ active: cell.shown }"
+                            x-bind:aria-current="cell.shown && 'date'"
+                            x-on:click="go('day', cell.today ? null : cell.date)"
+                        >
+                            <span x-text="shortDay(cell.date)"></span>
+                            <span class="week-day-today" x-show="cell.today">
+                                "today"
+                            </span>
+                        </button>
+                    </template>
+                </div>
+                <div class="day-body">
+                    <div class="timeline" x-bind:class="{ weekend }">
+                        <div class="timeline-hours">
+                            {HOURS
+                                .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })
+                                .collect_view()}
+                        </div>
+                        <div class="timeline-lane">
+                            <div class="now-line" x-show="now !== null" x-bind:style="{ top: `${now}%` }"></div>
+                        </div>
+                    </div>
+                    <div class="day-rail">
+                        <div class="day-card">
+                            <div class="section-label" x-text="caption"></div>
+                        </div>
+                        <button class="day-add" type="button" x-on:click="adding = true"
+                            x-text="`+ add log to ${shortDay(day)}`"
+                        ></button>
+                    </div>
+                </div>
+            </div>
+        </template>
     }
 }
 

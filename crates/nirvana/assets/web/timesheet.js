@@ -3,6 +3,10 @@ import { request } from "/api.js";
 const PREFIX = "/timesheet/";
 const VIEWS = ["day", "month"];
 
+/** The first and the last minute of the day timeline. */
+const DAY_START = 8 * 60;
+const DAY_END = 20 * 60;
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January",
@@ -63,10 +67,34 @@ function timestamp(day, minutes) {
   return date.getTime() / 1000;
 }
 
+/** Returns the day of the week of `date`, from 0 on Monday to 6 on Sunday. */
+function weekday(date) {
+  return (date.getDay() + 6) % 7;
+}
+
+/** Formats the local day of `date` as e.g. `Mon 30`. */
+function shortDay(date) {
+  return `${WEEKDAYS[weekday(date)]} ${date.getDate()}`;
+}
+
+/** Formats the local day of `date` as e.g. `Mon 30 Nov`. */
+function dayMonth(date) {
+  return `${shortDay(date)} ${MONTHS[date.getMonth()].slice(0, 3)}`;
+}
+
 /** Formats the local day of `date` as e.g. `Mon 30 Nov 2026`. */
 function dayLabel(date) {
-  const month = MONTHS[date.getMonth()].slice(0, 3);
-  return `${WEEKDAYS[(date.getDay() + 6) % 7]} ${date.getDate()} ${month} ${date.getFullYear()}`;
+  return `${dayMonth(date)} ${date.getFullYear()}`;
+}
+
+function isToday(date) {
+  return isoDate(date) === isoDate(today());
+}
+
+/** The day of `date` with its key and whether its key is `todayKey`. */
+function dayCell(date, todayKey) {
+  const key = isoDate(date);
+  return { date, key, today: key === todayKey };
 }
 
 function today() {
@@ -95,6 +123,7 @@ document.addEventListener("alpine:init", () => {
     loaded: false,
     adding: false,
     duration,
+    shortDay,
 
     async init() {
       this.read();
@@ -127,6 +156,23 @@ document.addEventListener("alpine:init", () => {
       return dayLabel(day);
     },
 
+    /** The days of the shown week from Monday to Sunday. */
+    get week() {
+      const day = this.day;
+      const monday = day.getDate() - weekday(day);
+      const todayKey = isoDate(today());
+      const shownKey = isoDate(day);
+      return WEEKDAYS.map((_, index) => {
+        const date = new Date(
+          day.getFullYear(),
+          day.getMonth(),
+          monday + index,
+        );
+        const cell = dayCell(date, todayKey);
+        return { ...cell, shown: cell.key === shownKey };
+      });
+    },
+
     /** The weeks of the shown month from Monday to Sunday. */
     get weeks() {
       const day = this.day;
@@ -136,24 +182,41 @@ document.addEventListener("alpine:init", () => {
       const todayKey = isoDate(today());
       const weeks = [];
       for (
-        let monday = 1 - ((new Date(year, month, 1).getDay() + 6) % 7);
+        let monday = 1 - weekday(new Date(year, month, 1));
         monday <= days;
         monday += 7
       ) {
         weeks.push(
           Array.from({ length: 7 }, (_, index) => {
             const date = new Date(year, month, monday + index);
-            const key = isoDate(date);
             return {
-              date,
-              key,
+              ...dayCell(date, todayKey),
               inMonth: date.getMonth() === month,
-              today: key === todayKey,
             };
           }),
         );
       }
       return weeks;
+    },
+
+    get weekend() {
+      return weekday(this.day) >= 5;
+    },
+
+    /** The shown day, e.g. `Mon 30 Nov · today`. */
+    get caption() {
+      const caption = dayMonth(this.day);
+      return isToday(this.day) ? `${caption} · today` : caption;
+    },
+
+    /** Where now is on the timeline of the shown day in percent, null when it is not on it. */
+    get now() {
+      const now = new Date();
+      const minutes = now.getHours() * 60 + now.getMinutes();
+      if (!isToday(this.day) || minutes < DAY_START || minutes >= DAY_END) {
+        return null;
+      }
+      return ((minutes - DAY_START) / (DAY_END - DAY_START)) * 100;
     },
 
     get sub() {

@@ -151,7 +151,7 @@ fn Timeline() -> impl IntoView {
                     <div
                         class="block"
                         x-bind:class="[block.kind, block.minutes >= 40 ? 'tall' : '']"
-                        x-on:click="block.kind === 'running' || (editing = block.slot)"
+                        x-on:click="editing = block.slot"
                         x-bind:style="{ top: `${block.offset}%`, height: `calc(${block.size}% - 2px)` }"
                     >
                         <span class="block-row">
@@ -269,8 +269,7 @@ fn WeekBody() -> impl IntoView {
     }
 }
 
-/// The slots of the day of `cell`, each opening the edit drawer unless it is
-/// running.
+/// The slots of the day of `cell`, each opening the edit drawer.
 #[component]
 fn WeekBlocks() -> impl IntoView {
     view! {
@@ -279,7 +278,7 @@ fn WeekBlocks() -> impl IntoView {
                 class="block week-block"
                 x-bind:class="[block.kind, block.minutes >= 30 ? 'tall' : '']"
                 x-bind:title="`${block.slot.ticket.key} ${block.slot.ticket.title} · ${timeRange(block.slot)}`"
-                x-on:click="block.kind === 'running' || (editing = block.slot)"
+                x-on:click="editing = block.slot"
                 x-bind:style="{ top: `${block.offset}%`, height: `calc(${block.size}% - 2px)` }"
             >
                 <span class="block-row">

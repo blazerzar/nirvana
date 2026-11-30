@@ -645,10 +645,11 @@ document.addEventListener("alpine:init", () => {
   }));
 
   /**
-   * The form of the stopped `slot`, or of a new slot on `day` filled with
-   * the last full hour, since a slot cannot end in the future. Typing a stop
-   * updates the duration and typing a duration moves the stop. Changing the
-   * start keeps the one typed last. An edit sends only the changed fields.
+   * The form of `slot`, or of a new slot on `day` filled with the last full
+   * hour, since a slot cannot end in the future. Typing a stop updates the
+   * duration and typing a duration moves the stop. Changing the start keeps
+   * the one typed last. An edited slot with an empty stop keeps running or is
+   * reopened. An edit sends only the changed fields.
    */
   Alpine.data("slotForm", (day, slot) => {
     const hour = Math.max(new Date().getHours(), 1);
@@ -658,7 +659,11 @@ document.addEventListener("alpine:init", () => {
       connection: "",
       day: isoDate(slot ? new Date(slot.started_at * 1000) : day),
       start: slot ? clockTime(slot.started_at) : formatTime((hour - 1) * 60),
-      stop: slot ? clockTime(slot.stopped_at) : formatTime(hour * 60),
+      stop: slot
+        ? slot.stopped_at === null
+          ? ""
+          : clockTime(slot.stopped_at)
+        : formatTime(hour * 60),
       duration: duration(slot ? slot.elapsed : 60 * 60),
       /** The field typed last of `stop` and `duration`, null before either. */
       source: null,
@@ -699,6 +704,11 @@ document.addEventListener("alpine:init", () => {
       /** Published slots cannot be changed. */
       get readOnly() {
         return slot?.publish_state === "published";
+      },
+
+      /** Whether the edited slot keeps running or is reopened. */
+      get running() {
+        return slot !== null && this.stop.trim() === "";
       },
 
       /** The ticket of a slot with publish entries cannot be changed. */
@@ -783,6 +793,9 @@ document.addEventListener("alpine:init", () => {
             ? "use e.g. 1h 3m 30s, 45m or 30s"
             : null;
         }
+        if (this.running) {
+          return null;
+        }
         const stop = parseTime(this.stop);
         if (stop === null) {
           return "use hh:mm";
@@ -815,6 +828,10 @@ document.addEventListener("alpine:init", () => {
           (!slot || moved || this.changed("duration"))
         ) {
           body.duration = this.durationSeconds;
+        } else if (this.running) {
+          if (this.changed("stop")) {
+            body.stopped_at = null;
+          }
         } else if (!slot || this.changed("day") || this.changed("stop")) {
           body.stopped_at = timestamp(day, parseTime(this.stop));
         }

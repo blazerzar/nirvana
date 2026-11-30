@@ -418,7 +418,7 @@ mod tests {
                 "{html}"
             );
             assert!(
-                html.contains(r#"x-on:click="block.kind === 'running' || (editing = block.slot)""#),
+                html.contains(r#"x-on:click="editing = block.slot""#),
                 "{html}"
             );
             assert!(html.contains(r#"x-bind:disabled="readOnly""#), "{html}");

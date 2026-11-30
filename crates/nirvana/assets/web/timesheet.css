@@ -536,13 +536,10 @@
   border-radius: var(--radius-sm);
   font-size: var(--font-size-sm);
   line-height: var(--line-height-default);
-}
-
-.block:not(.running) {
   cursor: pointer;
 }
 
-.block:not(.running):hover {
+.block:hover {
   z-index: 2;
   box-shadow: 0 0 0 1px var(--accent);
 }

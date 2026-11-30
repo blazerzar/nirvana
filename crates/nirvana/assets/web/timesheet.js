@@ -127,6 +127,35 @@ document.addEventListener("alpine:init", () => {
       return dayLabel(day);
     },
 
+    /** The weeks of the shown month from Monday to Sunday. */
+    get weeks() {
+      const day = this.day;
+      const year = day.getFullYear();
+      const month = day.getMonth();
+      const days = new Date(year, month + 1, 0).getDate();
+      const todayKey = isoDate(today());
+      const weeks = [];
+      for (
+        let monday = 1 - ((new Date(year, month, 1).getDay() + 6) % 7);
+        monday <= days;
+        monday += 7
+      ) {
+        weeks.push(
+          Array.from({ length: 7 }, (_, index) => {
+            const date = new Date(year, month, monday + index);
+            const key = isoDate(date);
+            return {
+              date,
+              key,
+              inMonth: date.getMonth() === month,
+              today: key === todayKey,
+            };
+          }),
+        );
+      }
+      return weeks;
+    },
+
     get sub() {
       if (this.profile === null) {
         return "";

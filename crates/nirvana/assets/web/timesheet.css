@@ -85,3 +85,87 @@
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
+
+.month {
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-raised);
+}
+
+.month-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) 96px;
+}
+
+.month-row + .month-row {
+  border-top: 1px solid var(--border-default);
+}
+
+.month-head {
+  border-bottom: 1px solid var(--border-default);
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
+}
+
+.month-head > span {
+  padding: var(--space-100) var(--space-150);
+}
+
+.month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 88px;
+  padding: var(--space-100) var(--space-150);
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.month-day + .month-day {
+  border-left: 1px solid var(--border-default);
+}
+
+.month-day.weekend {
+  background: var(--bg-default);
+}
+
+.month-day.outside {
+  opacity: 0.45;
+}
+
+.month-day:hover {
+  background: var(--fill-hover);
+}
+
+.month-day:active {
+  background: var(--fill-pressed);
+}
+
+.month-day:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.month-date {
+  font-size: var(--font-size-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-height-default);
+}
+
+.month-date.today {
+  padding: 1px var(--space-100);
+  border-radius: var(--radius-full);
+  background: var(--fill-accent);
+  color: var(--text-on-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.month-week {
+  border-left: 1px solid var(--border-default);
+  text-align: right;
+}

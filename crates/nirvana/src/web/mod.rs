@@ -400,6 +400,15 @@ mod tests {
             );
             assert!(html.contains(r#"x-model="connection""#), "{html}");
             assert!(html.contains(r#"class="input uppercase""#), "{html}");
+            assert!(
+                html.contains(r#"<template x-if="view === 'month'">"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-for="week in weeks""#), "{html}");
+            assert!(
+                html.contains(r#"x-on:click="go('day', cell.today ? null : cell.date)""#),
+                "{html}"
+            );
             assert!(html.contains(r#"class="modal drawer""#), "{html}");
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
         }

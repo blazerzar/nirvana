@@ -398,7 +398,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Timesheet header (`/timesheet/day`, `/timesheet/month`, `?date=`),
       unpublished total, day / month switch and period navigation.
 - [x] Timesheet: add log button and drawer.
-- [ ] Timesheet: empty month view.
+- [x] Timesheet: empty month view.
 - [ ] Timesheet: empty day view.
 - [ ] Timesheet: fill month view.
 - [ ] Timesheet: fill day view.

@@ -6,6 +6,8 @@ const VIEWS: [&str; 2] = ["day", "month"];
 
 const LEGEND: [&str; 3] = ["published", "unpublished", "running"];
 
+const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 /// The timesheet of the active profile, by day or by month.
 #[component]
 pub(super) fn Timesheet() -> impl IntoView {
@@ -21,6 +23,7 @@ pub(super) fn Timesheet() -> impl IntoView {
             </PageHead>
             <p class="page-error" x-cloak x-show="error" x-text="error"></p>
             <Controls />
+            <Month />
             <AddLog />
         </div>
     }
@@ -67,6 +70,40 @@ fn Controls() -> impl IntoView {
                     .collect_view()}
             </span>
         </div>
+    }
+}
+
+/// The days of the shown month by week, each going to its day view.
+#[component]
+fn Month() -> impl IntoView {
+    view! {
+        <template x-if="view === 'month'">
+            <div class="month">
+                <div class="month-row month-head">
+                    {WEEKDAYS.iter().map(|weekday| view! { <span>{*weekday}</span> }).collect_view()}
+                    <span class="month-week">"week"</span>
+                </div>
+                <template x-for="week in weeks" x-bind:key="week[0].key">
+                    <div class="month-row">
+                        <template x-for="(cell, index) in week" x-bind:key="cell.key">
+                            <button
+                                class="month-day"
+                                type="button"
+                                x-bind:class="{ outside: !cell.inMonth, weekend: index >= 5 }"
+                                x-on:click="go('day', cell.today ? null : cell.date)"
+                            >
+                                <span
+                                    class="month-date"
+                                    x-bind:class="{ today: cell.today }"
+                                    x-text="cell.date.getDate()"
+                                ></span>
+                            </button>
+                        </template>
+                        <span class="month-week"></span>
+                    </div>
+                </template>
+            </div>
+        </template>
     }
 }
 

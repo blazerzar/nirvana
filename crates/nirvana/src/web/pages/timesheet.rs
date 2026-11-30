@@ -82,44 +82,156 @@ fn Day() -> impl IntoView {
     view! {
         <template x-if="view === 'day'">
             <div>
-                <div class="week-strip">
-                    <template x-for="cell in week" x-bind:key="cell.key">
-                        <button
-                            class="week-day"
-                            type="button"
-                            x-bind:class="{ active: cell.shown }"
-                            x-bind:aria-current="cell.shown && 'date'"
-                            x-on:click="go('day', cell.today ? null : cell.date)"
-                        >
-                            <span x-text="shortDay(cell.date)"></span>
-                            <span class="week-day-today" x-show="cell.today">
-                                "today"
-                            </span>
-                        </button>
-                    </template>
-                </div>
+                <WeekStrip />
                 <div class="day-body">
-                    <div class="timeline" x-bind:class="{ weekend }">
-                        <div class="timeline-hours">
-                            {HOURS
-                                .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })
-                                .collect_view()}
-                        </div>
-                        <div class="timeline-lane">
-                            <div class="now-line" x-show="now !== null" x-bind:style="{ top: `${now}%` }"></div>
-                        </div>
-                    </div>
-                    <div class="day-rail">
-                        <div class="day-card">
-                            <div class="section-label" x-text="caption"></div>
-                        </div>
-                        <button class="day-add" type="button" x-on:click="adding = true"
-                            x-text="`+ add log to ${shortDay(day)}`"
-                        ></button>
-                    </div>
+                    <Timeline />
+                    <DayRail />
                 </div>
             </div>
         </template>
+    }
+}
+
+/// The days of the shown week with their totals and the shape of their
+/// slots, each going to its day view.
+#[component]
+fn WeekStrip() -> impl IntoView {
+    view! {
+        <div class="week-strip">
+            <template x-for="cell in week" x-bind:key="cell.key">
+                <button
+                    class="week-day"
+                    type="button"
+                    x-bind:class="{ active: cell.shown }"
+                    x-bind:aria-current="cell.shown && 'date'"
+                    x-on:click="go('day', cell.today ? null : cell.date)"
+                >
+                    <span class="week-day-head">
+                        <span x-text="shortDay(cell.date)"></span>
+                        <span class="week-day-today" x-show="cell.today">
+                            "today"
+                        </span>
+                        <span
+                            class="week-day-mark"
+                            x-show="totals[cell.key]"
+                            x-bind:class="{ unpublished: totals[cell.key]?.unpublished }"
+                            x-text="totals[cell.key]?.unpublished ? '●' : '✓'"
+                        ></span>
+                    </span>
+                    <span
+                        class="week-day-total"
+                        x-text="totals[cell.key] ? duration(totals[cell.key].seconds) : ''"
+                    ></span>
+                    <span class="day-shape">
+                        <template x-for="part in shape(cell)" x-bind:key="part.slot.id">
+                            <span
+                                x-bind:class="part.kind"
+                                x-bind:style="{ left: `${part.offset}%`, width: `${part.size}%` }"
+                            ></span>
+                        </template>
+                    </span>
+                </button>
+            </template>
+        </div>
+    }
+}
+
+/// The hours of the shown day with its slots and the now line.
+#[component]
+fn Timeline() -> impl IntoView {
+    view! {
+        <div class="timeline" x-bind:class="{ weekend }">
+            <div class="timeline-hours">
+                {HOURS
+                    .map(|hour| view! { <span class="timeline-hour">{format!("{hour:02}:00")}</span> })
+                    .collect_view()}
+            </div>
+            <div class="timeline-lane">
+                <template x-for="block in blocks" x-bind:key="block.slot.id">
+                    <div
+                        class="block"
+                        x-bind:class="[block.kind, block.minutes >= 40 ? 'tall' : '']"
+                        x-bind:style="{ top: `${block.offset}%`, height: `calc(${block.size}% - 2px)` }"
+                    >
+                        <span class="block-row">
+                            <span class="block-key" x-text="block.slot.ticket.key"></span>
+                            <span class="block-title" x-text="block.slot.ticket.title"></span>
+                            <span
+                                class="block-time"
+                                x-show="block.minutes < 40"
+                                x-text="timeRange(block.slot)"
+                            ></span>
+                            <span class="block-duration" x-text="duration(seconds(block.slot))"></span>
+                        </span>
+                        <template x-if="block.minutes >= 40">
+                            <span class="block-row block-sub">
+                                <span class="block-time" x-text="timeRange(block.slot)"></span>
+                                <span
+                                    class="block-state"
+                                    x-show="block.kind !== 'running'"
+                                    x-text="block.kind === 'published' ? '✓ published' : '● unpublished'"
+                                ></span>
+                            </span>
+                        </template>
+                    </div>
+                </template>
+                <div class="now-line" x-show="now !== null" x-bind:style="{ top: `${now}%` }"></div>
+            </div>
+        </div>
+    }
+}
+
+/// The total, the logs, the gaps and the tickets of the shown day.
+#[component]
+fn DayRail() -> impl IntoView {
+    view! {
+        <div class="day-rail">
+            <div class="day-card">
+                <div class="section-label" x-text="caption"></div>
+                <div class="day-total" x-text="duration(summary.total)"></div>
+                <div class="day-facts">
+                    <span x-text="summary.facts"></span>
+                    <span class="day-fact" x-show="summary.unpublished > 0">
+                        <span class="unpublished-dot">"●"</span>
+                        <span x-text="`${duration(summary.unpublished)} unpublished`"></span>
+                    </span>
+                    <span class="day-fact" x-show="summary.allPublished">
+                        <span class="day-check">"✓"</span>
+                        <span>"all published"</span>
+                    </span>
+                    <span class="day-gaps" x-show="summary.gaps" x-text="summary.gaps"></span>
+                </div>
+            </div>
+            <div class="day-card">
+                <div class="section-label">"by ticket"</div>
+                <p class="day-empty" x-show="summary.tickets.length === 0">
+                    "nothing logged"
+                </p>
+                <template x-for="ticket in summary.tickets" x-bind:key="ticket.id">
+                    <div class="day-ticket">
+                        <span class="day-ticket-head">
+                            <span
+                                class="day-ticket-key"
+                                x-bind:class="{ running: ticket.running }"
+                                x-text="ticket.key"
+                            ></span>
+                            <span class="day-ticket-title" x-text="ticket.title"></span>
+                            <span x-text="duration(ticket.seconds)"></span>
+                        </span>
+                        <span class="day-ticket-foot">
+                            <span class="day-ticket-bar">
+                                <span class="published" x-bind:style="{ width: `${ticket.published}%` }"></span>
+                                <span class="unpublished" x-bind:style="{ width: `${ticket.share}%` }"></span>
+                            </span>
+                            <span class="day-ticket-logs" x-text="ticket.facts"></span>
+                        </span>
+                    </div>
+                </template>
+            </div>
+            <button class="day-add" type="button" x-on:click="adding = true"
+                x-text="`+ add log to ${shortDay(day)}`"
+            ></button>
+        </div>
     }
 }
 

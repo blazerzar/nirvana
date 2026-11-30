@@ -10,6 +10,9 @@ const DAY_END = 20 * 60;
 /** The expected work of a day, fixed until profile settings exist. */
 const EXPECTED_SECONDS = 8 * 60 * 60;
 
+/** The shortest untracked time between slots of a day that counts as a gap. */
+const GAP_SECONDS = 15 * 60;
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January",
@@ -90,19 +93,25 @@ function dayLabel(date) {
   return `${dayMonth(date)} ${date.getFullYear()}`;
 }
 
-function isToday(date) {
-  return isoDate(date) === isoDate(today());
-}
-
 /** The day of `date` with its key and whether its key is `todayKey`. */
 function dayCell(date, todayKey) {
   const key = isoDate(date);
   return { date, key, today: key === todayKey };
 }
 
-function today() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+/** Returns the local midnight of `date`. */
+function midnight(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/** Formats the local time of `seconds` (Unix) as `hh:mm`. */
+function clockTime(seconds) {
+  const date = new Date(seconds * 1000);
+  return formatTime(date.getHours() * 60 + date.getMinutes());
+}
+
+function plural(count, noun) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 /** Formats `seconds` as hours and minutes, e.g. `1h 5m` or `45m`. */
@@ -115,16 +124,68 @@ function duration(seconds) {
   return hours === 0 ? `${minutes}m` : `${hours}h ${minutes % 60}m`;
 }
 
+/** The local day `slot` started on as `YYYY-MM-DD`. */
+function slotDay(slot) {
+  return isoDate(new Date(slot.started_at * 1000));
+}
+
+/** The seconds `slot` ran until `now` (Unix seconds). */
+function slotSeconds(slot, now) {
+  return slot.stopped_at === null
+    ? Math.max(0, now - slot.started_at)
+    : slot.elapsed;
+}
+
+function slotKind(slot) {
+  if (slot.stopped_at === null) {
+    return "running";
+  }
+  return slot.publish_state === "published" ? "published" : "unpublished";
+}
+
 /** Sums `slots` by the local day they started on, with whether any of them is not published. */
-function dayTotals(slots) {
+function dayTotals(slots, now) {
   const totals = {};
   for (const slot of slots) {
-    const key = isoDate(new Date(slot.started_at * 1000));
+    const key = slotDay(slot);
     totals[key] ??= { seconds: 0, unpublished: false };
-    totals[key].seconds += slot.elapsed;
+    totals[key].seconds += slotSeconds(slot, now);
     totals[key].unpublished ||= slot.publish_state !== "published";
   }
   return totals;
+}
+
+/** The local clock minutes of `seconds` (Unix) on the day `key`, 24:00 when it is on a later day. */
+function dayMinutes(seconds, key) {
+  const date = new Date(seconds * 1000);
+  if (isoDate(date) !== key) {
+    return 24 * 60;
+  }
+  return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
+}
+
+/**
+ * Places `slots` started on the day `key` on the day timeline, in percent
+ * of it, leaving out the parts outside of it.
+ */
+function place(slots, key, now) {
+  const length = DAY_END - DAY_START;
+  return slots.flatMap((slot) => {
+    const from = Math.max(dayMinutes(slot.started_at, key), DAY_START);
+    const to = Math.min(dayMinutes(slot.stopped_at ?? now, key), DAY_END);
+    if (to <= from) {
+      return [];
+    }
+    return [
+      {
+        slot,
+        kind: slotKind(slot),
+        minutes: to - from,
+        offset: ((from - DAY_START) / length) * 100,
+        size: ((to - from) / length) * 100,
+      },
+    ];
+  });
 }
 
 document.addEventListener("alpine:init", () => {
@@ -134,7 +195,8 @@ document.addEventListener("alpine:init", () => {
     profile: null,
     connections: [],
     unpublished: null,
-    totals: {},
+    slots: [],
+    clock: Date.now(),
     error: null,
     loaded: false,
     adding: false,
@@ -146,8 +208,11 @@ document.addEventListener("alpine:init", () => {
       history.replaceState(null, "", this.href(this.view, this.date));
       window.addEventListener("popstate", () => {
         this.read();
-        this.loadTotals();
+        this.loadSlots();
       });
+      setInterval(() => {
+        this.clock = Date.now();
+      }, 60 * 1000);
       await this.load();
     },
 
@@ -164,7 +229,16 @@ document.addEventListener("alpine:init", () => {
 
     /** The shown day. */
     get day() {
-      return this.date ?? today();
+      return this.date ?? midnight(new Date(this.clock));
+    },
+
+    /** Now in Unix seconds. */
+    get nowSeconds() {
+      return Math.floor(this.clock / 1000);
+    },
+
+    get todayKey() {
+      return isoDate(new Date(this.clock));
     },
 
     get label() {
@@ -182,7 +256,7 @@ document.addEventListener("alpine:init", () => {
     get week() {
       const day = this.day;
       const monday = day.getDate() - weekday(day);
-      const todayKey = isoDate(today());
+      const todayKey = this.todayKey;
       const shownKey = isoDate(day);
       return WEEKDAYS.map((_, index) => {
         const date = new Date(
@@ -201,7 +275,7 @@ document.addEventListener("alpine:init", () => {
       const year = day.getFullYear();
       const month = day.getMonth();
       const days = new Date(year, month + 1, 0).getDate();
-      const todayKey = isoDate(today());
+      const todayKey = this.todayKey;
       const weeks = [];
       for (
         let monday = 1 - weekday(new Date(year, month, 1));
@@ -234,6 +308,111 @@ document.addEventListener("alpine:init", () => {
       return `/slots?from=${first.getTime() / 1000}&to=${end.getTime() / 1000}`;
     },
 
+    /** The totals of the loaded slots by day. */
+    get totals() {
+      return dayTotals(this.slots, this.nowSeconds);
+    },
+
+    /** The slots started on `key` (`YYYY-MM-DD`) from the first. */
+    slotsOn(key) {
+      return this.slots
+        .filter((slot) => slotDay(slot) === key)
+        .sort((a, b) => a.started_at - b.started_at);
+    },
+
+    /** The slots of the day of `cell` placed on the day timeline. */
+    shape(cell) {
+      return place(this.slotsOn(cell.key), cell.key, this.nowSeconds);
+    },
+
+    /** The slots of the shown day placed on the day timeline. */
+    get blocks() {
+      const key = isoDate(this.day);
+      return place(this.slotsOn(key), key, this.nowSeconds);
+    },
+
+    seconds(slot) {
+      return slotSeconds(slot, this.nowSeconds);
+    },
+
+    /** The start and the stop of `slot`, e.g. `09:00–10:30` or `09:00–now`. */
+    timeRange(slot) {
+      const stop =
+        slot.stopped_at === null ? "now" : clockTime(slot.stopped_at);
+      return `${clockTime(slot.started_at)}–${stop}`;
+    },
+
+    /** The total, the logs, the gaps and the tickets of the shown day. */
+    get summary() {
+      const now = this.nowSeconds;
+      const slots = this.slotsOn(isoDate(this.day));
+      const running = slots.some((slot) => slot.stopped_at === null);
+      const logs = slots.length - (running ? 1 : 0);
+      let total = 0;
+      let unpublished = 0;
+      let end = null;
+      let gapSeconds = 0;
+      let gaps = 0;
+      const tickets = {};
+      for (const slot of slots) {
+        const seconds = slotSeconds(slot, now);
+        const kind = slotKind(slot);
+        total += seconds;
+        if (kind === "unpublished") {
+          unpublished += seconds;
+        }
+        if (end !== null && slot.started_at - end >= GAP_SECONDS) {
+          gapSeconds += slot.started_at - end;
+          gaps += 1;
+        }
+        end = Math.max(end ?? 0, slot.stopped_at ?? now);
+        const { id, key, title } = slot.ticket;
+        tickets[id] ??= {
+          id,
+          key,
+          title,
+          seconds: 0,
+          unpublished: 0,
+          logs: 0,
+          running: false,
+        };
+        tickets[id].seconds += seconds;
+        if (kind !== "published") {
+          tickets[id].unpublished += seconds;
+        }
+        if (kind === "running") {
+          tickets[id].running = true;
+        } else {
+          tickets[id].logs += 1;
+        }
+      }
+      const sorted = Object.values(tickets).sort(
+        (a, b) => b.seconds - a.seconds,
+      );
+      const most = sorted[0]?.seconds || 1;
+      let facts = plural(logs, "log") + (running ? " + running" : "");
+      if (slots.length > 0) {
+        facts += ` · ${clockTime(slots[0].started_at)}–${running ? "now" : clockTime(end)}`;
+      }
+      return {
+        total,
+        facts,
+        unpublished,
+        allPublished: logs > 0 && unpublished === 0,
+        gaps:
+          gaps === 0
+            ? ""
+            : `${duration(gapSeconds)} untracked · ${plural(gaps, "gap")}`,
+        tickets: sorted.map((ticket) => ({
+          ...ticket,
+          published: ((ticket.seconds - ticket.unpublished) / most) * 100,
+          share: (ticket.unpublished / most) * 100,
+          facts:
+            plural(ticket.logs, "log") + (ticket.running ? " + running" : ""),
+        })),
+      };
+    },
+
     /** The summed seconds of the shown month. */
     get monthSeconds() {
       return this.weeks
@@ -263,14 +442,20 @@ document.addEventListener("alpine:init", () => {
     /** The shown day, e.g. `Mon 30 Nov · today`. */
     get caption() {
       const caption = dayMonth(this.day);
-      return isToday(this.day) ? `${caption} · today` : caption;
+      return isoDate(this.day) === this.todayKey
+        ? `${caption} · today`
+        : caption;
     },
 
     /** Where now is on the timeline of the shown day in percent, null when it is not on it. */
     get now() {
-      const now = new Date();
+      const now = new Date(this.clock);
       const minutes = now.getHours() * 60 + now.getMinutes();
-      if (!isToday(this.day) || minutes < DAY_START || minutes >= DAY_END) {
+      if (
+        isoDate(this.day) !== this.todayKey ||
+        minutes < DAY_START ||
+        minutes >= DAY_END
+      ) {
         return null;
       }
       return ((minutes - DAY_START) / (DAY_END - DAY_START)) * 100;
@@ -301,7 +486,7 @@ document.addEventListener("alpine:init", () => {
       history.pushState(null, "", href);
       this.view = view;
       this.date = date;
-      this.loadTotals();
+      this.loadSlots();
     },
 
     /** Shows the next or the previous day or month. */
@@ -314,14 +499,14 @@ document.addEventListener("alpine:init", () => {
       this.go(this.view, date);
     },
 
-    /** Closes the add log drawer and loads the totals again. */
+    /** Closes the add log drawer and loads the slots again. */
     async added() {
       this.adding = false;
       this.error = null;
       try {
         const [unpublished] = await Promise.all([
           request("GET", "/slots/unpublished"),
-          this.loadTotals(),
+          this.loadSlots(),
         ]);
         this.unpublished = unpublished;
       } catch (error) {
@@ -329,14 +514,14 @@ document.addEventListener("alpine:init", () => {
       }
     },
 
-    /** Loads the day totals of the shown days, unless other days are shown meanwhile. */
-    async loadTotals() {
+    /** Loads the slots of the shown days, unless other days are shown meanwhile. */
+    async loadSlots() {
       const path = this.slotsPath;
       this.error = null;
       try {
         const slots = await request("GET", path);
         if (path === this.slotsPath) {
-          this.totals = dayTotals(slots);
+          this.slots = slots;
         }
       } catch (error) {
         this.error = error.message;
@@ -357,7 +542,7 @@ document.addEventListener("alpine:init", () => {
         this.connections = connections;
         this.unpublished = unpublished;
         if (path === this.slotsPath) {
-          this.totals = dayTotals(slots);
+          this.slots = slots;
         }
       } catch (error) {
         this.error = error.message;

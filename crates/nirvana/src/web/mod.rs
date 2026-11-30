@@ -390,6 +390,17 @@ mod tests {
             assert!(html.contains(r#"x-on:click="go('day', date)""#), "{html}");
             assert!(html.contains(r#"x-on:click="go('month', date)""#), "{html}");
             assert!(html.contains(r#"x-text="label""#), "{html}");
+            assert!(html.contains(r#"x-on:slot-added="added""#), "{html}");
+            assert!(html.contains(r#"x-on:click="adding = true""#), "{html}");
+            assert!(html.contains(r#"<template x-if="adding">"#), "{html}");
+            assert!(html.contains(r#"x-data="slotForm(day)""#), "{html}");
+            assert!(
+                html.contains(r#"<template x-if="connections.length &gt; 1">"#),
+                "{html}"
+            );
+            assert!(html.contains(r#"x-model="connection""#), "{html}");
+            assert!(html.contains(r#"class="input uppercase""#), "{html}");
+            assert!(html.contains(r#"class="modal drawer""#), "{html}");
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
         }
     }

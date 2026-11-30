@@ -72,3 +72,16 @@
   border-color: var(--fill-accent);
   background: var(--fill-accent);
 }
+
+.slot-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr 80px;
+  column-gap: var(--space-100);
+}
+
+.slot-duration {
+  display: block;
+  padding: var(--space-100) 0;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}

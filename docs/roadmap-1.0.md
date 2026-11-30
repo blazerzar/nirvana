@@ -397,7 +397,7 @@ thorough review to make sure we are not bringing any problems into the next stag
       and settings saved together. Profile rename.
 - [x] Timesheet header (`/timesheet/day`, `/timesheet/month`, `?date=`),
       unpublished total, day / month switch and period navigation.
-- [ ] Timesheet: add log button and drawer.
+- [x] Timesheet: add log button and drawer.
 - [ ] Timesheet: empty month view.
 - [ ] Timesheet: empty day view.
 - [ ] Timesheet: fill month view.

@@ -19,9 +19,12 @@ const MONTHS = [
   "December",
 ];
 
+function pad(number) {
+  return String(number).padStart(2, "0");
+}
+
 /** Formats the local day of `date` as `YYYY-MM-DD`. */
 function isoDate(date) {
-  const pad = (number) => String(number).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
@@ -34,6 +37,36 @@ function parseDate(text) {
   const [year, month, day] = match.slice(1).map(Number);
   const date = new Date(year, month - 1, day);
   return isoDate(date) === text ? date : null;
+}
+
+const TIME = /^(\d{1,2}):(\d{2})$/;
+
+/** Returns the minutes after midnight of `text` (`hh:mm`), or null when it is not a time. */
+function parseTime(text) {
+  const match = TIME.exec(text.trim());
+  if (match === null) {
+    return null;
+  }
+  const [hours, minutes] = match.slice(1).map(Number);
+  return hours < 24 && minutes < 60 ? hours * 60 + minutes : null;
+}
+
+/** Formats `minutes` after midnight as `hh:mm`. */
+function formatTime(minutes) {
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+}
+
+/** Returns the Unix seconds of `minutes` after the local midnight of `day`. */
+function timestamp(day, minutes) {
+  const date = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+  date.setMinutes(minutes);
+  return date.getTime() / 1000;
+}
+
+/** Formats the local day of `date` as e.g. `Mon 30 Nov 2026`. */
+function dayLabel(date) {
+  const month = MONTHS[date.getMonth()].slice(0, 3);
+  return `${WEEKDAYS[(date.getDay() + 6) % 7]} ${date.getDate()} ${month} ${date.getFullYear()}`;
 }
 
 function today() {
@@ -60,6 +93,7 @@ document.addEventListener("alpine:init", () => {
     unpublished: null,
     error: null,
     loaded: false,
+    adding: false,
     duration,
 
     async init() {
@@ -87,11 +121,10 @@ document.addEventListener("alpine:init", () => {
 
     get label() {
       const day = this.day;
-      const month = MONTHS[day.getMonth()];
       if (this.view === "month") {
-        return `${month} ${day.getFullYear()}`;
+        return `${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
       }
-      return `${WEEKDAYS[day.getDay()]} ${day.getDate()} ${month.slice(0, 3)} ${day.getFullYear()}`;
+      return dayLabel(day);
     },
 
     get sub() {
@@ -131,7 +164,19 @@ document.addEventListener("alpine:init", () => {
       this.go(this.view, date);
     },
 
+    /** Closes the add log drawer and loads the unpublished total again. */
+    async added() {
+      this.adding = false;
+      this.error = null;
+      try {
+        this.unpublished = await request("GET", "/slots/unpublished");
+      } catch (error) {
+        this.error = error.message;
+      }
+    },
+
     async load() {
+      this.error = null;
       try {
         const [profiles, connections, unpublished] = await Promise.all([
           request("GET", "/profiles"),
@@ -148,4 +193,69 @@ document.addEventListener("alpine:init", () => {
       }
     },
   }));
+
+  /**
+   * The form of a new slot on `day`, filled with the last full hour, since
+   * a slot cannot end in the future.
+   */
+  Alpine.data("slotForm", (day) => {
+    const hour = Math.max(new Date().getHours(), 1);
+    return {
+      ticket: "",
+      connection: "",
+      day: isoDate(day),
+      start: formatTime((hour - 1) * 60),
+      stop: formatTime(hour * 60),
+      error: null,
+      busy: false,
+
+      get dayLabel() {
+        const day = parseDate(this.day);
+        return day === null ? "" : dayLabel(day);
+      },
+
+      get timeError() {
+        const start = parseTime(this.start);
+        const stop = parseTime(this.stop);
+        if (start === null || stop === null) {
+          return "use hh:mm";
+        }
+        return stop > start ? null : "stop must be after start";
+      },
+
+      get durationText() {
+        if (this.timeError !== null) {
+          return "";
+        }
+        return duration((parseTime(this.stop) - parseTime(this.start)) * 60);
+      },
+
+      get valid() {
+        return (
+          this.ticket.trim() !== "" &&
+          parseDate(this.day) !== null &&
+          this.timeError === null
+        );
+      },
+
+      async submit() {
+        this.busy = true;
+        this.error = null;
+        const day = parseDate(this.day);
+        try {
+          const slot = await request("POST", "/slots", {
+            ticket: this.ticket.trim(),
+            connection: this.connection || undefined,
+            started_at: timestamp(day, parseTime(this.start)),
+            stopped_at: timestamp(day, parseTime(this.stop)),
+          });
+          this.$dispatch("slot-added", slot);
+        } catch (error) {
+          this.error = error.message;
+        } finally {
+          this.busy = false;
+        }
+      },
+    };
+  });
 });

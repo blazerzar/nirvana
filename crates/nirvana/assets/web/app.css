@@ -256,6 +256,29 @@ body {
   border-top: 1px solid var(--border-default);
 }
 
+.overlay:has(.drawer) {
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 0;
+}
+
+.overlay:has(.drawer) > form {
+  display: flex;
+}
+
+.overlay .modal.drawer {
+  display: flex;
+  flex-direction: column;
+  width: 400px;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+.modal.drawer .modal-body {
+  flex: 1;
+  overflow: auto;
+}
+
 .field {
   display: block;
   margin-bottom: var(--space-150);
@@ -298,8 +321,16 @@ body {
   font: inherit;
 }
 
+.input.uppercase {
+  text-transform: uppercase;
+}
+
 .input::placeholder {
   color: var(--text-disabled);
+}
+
+.input.uppercase::placeholder {
+  text-transform: none;
 }
 
 .input:focus {

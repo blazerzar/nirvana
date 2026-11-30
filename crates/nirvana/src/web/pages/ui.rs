@@ -73,26 +73,31 @@ pub(super) fn Overlay(
     }
 }
 
-/// A card with a title, a subtitle, a body and a footer of actions. The
-/// optional `title_text` expression replaces the title. With `close`, a ×
-/// button in the head runs that expression.
+/// A card with a title, a subtitle, a body and a footer of actions, or a
+/// full height panel on the right with `drawer`. The optional `title_text`
+/// and `sub_text` expressions replace the title and the subtitle. With
+/// `close`, a × button in the head runs that expression.
 #[component]
 pub(super) fn Modal(
     title: &'static str,
     sub: &'static str,
     footer: impl IntoView + 'static,
     #[prop(optional)] title_text: Option<&'static str>,
+    #[prop(optional)] sub_text: Option<&'static str>,
     #[prop(optional)] close: Option<&'static str>,
+    #[prop(optional)] drawer: bool,
     children: Children,
 ) -> impl IntoView {
     view! {
-        <div class="modal">
+        <div class="modal" class:drawer=drawer>
             <div class="modal-head">
                 <div class="modal-heading">
                     <div class="modal-title" x-text=title_text>
                         {title}
                     </div>
-                    <div class="modal-sub">{sub}</div>
+                    <div class="modal-sub" x-text=sub_text>
+                        {sub}
+                    </div>
                 </div>
                 {close.map(|close| {
                     view! {
@@ -130,16 +135,18 @@ pub(super) fn Field(
 }
 
 /// A text input bound to the `model` expression, focused when it is shown
-/// with `autofocus`.
+/// with `autofocus`, showing its value in capitals with `uppercase`.
 #[component]
 pub(super) fn Input(
     model: &'static str,
     placeholder: &'static str,
     #[prop(optional)] autofocus: bool,
+    #[prop(optional)] uppercase: bool,
 ) -> impl IntoView {
     view! {
         <input
             class="input"
+            class:uppercase=uppercase
             type="text"
             x-model=model
             placeholder=placeholder

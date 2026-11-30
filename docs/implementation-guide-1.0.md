@@ -352,7 +352,8 @@ decisions here (rounding, single active connection, …).
 - **Shell**: sidebar 232px (≥1200px). Logo, profile switcher (avatar letter,
   name, status dot + first host; the dropdown has a checkmark, connection
   count and "+ new profile"), nav (Timesheet, Profiles,
-  Settings), and a "desktop app" card showing the running ticket + minutes.
+  Settings), a "desktop app" card showing the running ticket + minutes, and
+  a theme toggle (system, light, dark) saved in the browser's local storage.
   Under 1200px it becomes a top bar with nav + profile dropdown. Under 720px
   it becomes a top bar with ☰, and the menu opens as a full-height sheet.
 - **Timesheet week** (`/timesheet/week`): page head with "profile X ·

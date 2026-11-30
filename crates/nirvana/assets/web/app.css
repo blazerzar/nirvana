@@ -32,6 +32,14 @@
   color-scheme: light dark;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -120,6 +128,47 @@ body {
   background: var(--fill-accent-subtle);
   color: var(--text-accent);
   font-weight: var(--weight-semibold);
+}
+
+.sidebar-footer {
+  display: flex;
+  margin-top: auto;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  gap: var(--space-025);
+  padding: var(--space-025);
+  border-radius: var(--radius-md);
+  background: var(--fill-neutral);
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.theme-option:hover {
+  color: var(--text-primary);
+}
+
+.theme-option:active {
+  background: var(--fill-pressed);
+}
+
+.theme-option.active {
+  background: var(--bg-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
 }
 
 .content {

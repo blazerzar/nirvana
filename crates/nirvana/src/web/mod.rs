@@ -256,6 +256,7 @@ mod tests {
             "/profiles.js",
             "/setup.css",
             "/setup.js",
+            "/theme.js",
             "/timesheet",
             "/timesheet/day",
             "/timesheet/month",
@@ -300,6 +301,14 @@ mod tests {
                 "{html}"
             );
             assert!(html.contains(r#"x-show="$store.auth.missing""#), "{html}");
+            assert!(
+                html.contains(r#"<script src="/theme.js"></script>"#),
+                "{html}"
+            );
+            assert!(
+                html.contains(r#"x-on:click="$store.theme.set('dark')""#),
+                "{html}"
+            );
         }
     }
 

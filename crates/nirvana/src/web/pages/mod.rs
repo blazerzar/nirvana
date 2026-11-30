@@ -33,6 +33,7 @@ fn page(
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>{title}</title>
                 <link rel="icon" href="/logo.svg" />
+                <script src="/theme.js"></script>
                 <link rel="stylesheet" href="/tokens.css" />
                 <link rel="stylesheet" href="/app.css" />
                 {styles

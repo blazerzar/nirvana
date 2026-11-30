@@ -160,12 +160,14 @@ fn scales_css() -> String {
         .collect()
 }
 
+/// Light tokens by default, dark tokens when the system is dark and the page
+/// has no `data-theme="light"`, or when the page has `data-theme="dark"`.
 pub(crate) fn tokens_css() -> String {
+    let dark = DARK.css();
     format!(
-        ":root {{\n{}{}}}\n\n@media (prefers-color-scheme: dark) {{\n:root {{\n{}}}\n}}\n",
+        ":root {{\n{}{}}}\n\n@media (prefers-color-scheme: dark) {{\n:root:not([data-theme=\"light\"]) {{\n{dark}}}\n}}\n\n:root[data-theme=\"dark\"] {{\n{dark}}}\n",
         scales_css(),
         LIGHT.css(),
-        DARK.css()
     )
 }
 
@@ -325,6 +327,15 @@ mod tests {
     fn css_has_theme_values() {
         assert!(LIGHT.css().contains("--bg-default: rgb(255 252 247);\n"));
         assert!(DARK.css().contains("--bg-overlay: rgb(18 17 16 / 0.6);\n"));
+    }
+
+    #[test]
+    fn css_has_dark_tokens_for_system_and_selected_theme() {
+        let css = tokens_css();
+        let dark = format!(":root:not([data-theme=\"light\"]) {{\n{}}}", DARK.css());
+        assert!(css.contains(&dark), "{css}");
+        let dark = format!(":root[data-theme=\"dark\"] {{\n{}}}", DARK.css());
+        assert!(css.contains(&dark), "{css}");
     }
 
     #[test]

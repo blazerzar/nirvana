@@ -26,6 +26,8 @@ fn main() {
     }));
 
     let result = if std::env::args_os().len() == 1 {
+        #[cfg(windows)]
+        free_own_console();
         crate::gui::run()
     } else {
         tokio::runtime::Builder::new_current_thread()
@@ -47,5 +49,17 @@ fn main() {
             console::Style::new().bold().red().apply_to("error:")
         );
         std::process::exit(1);
+    }
+}
+
+/// Closes the console window Windows opens for a console app started outside
+/// a terminal (Start menu, Explorer). A console shared with a terminal is kept.
+#[cfg(windows)]
+fn free_own_console() {
+    use windows::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
+
+    let mut process_ids = [0u32; 2];
+    if unsafe { GetConsoleProcessList(&mut process_ids) } == 1 {
+        let _ = unsafe { FreeConsole() };
     }
 }

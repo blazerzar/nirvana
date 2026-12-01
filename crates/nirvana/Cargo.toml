@@ -30,6 +30,7 @@ features = ["advanced", "canvas", "svg", "wgpu", "tokio", "web-colors", "x11", "
 [target.'cfg(target_os = "windows")'.dependencies.windows]
 version = "0.62"
 features = [
+  "Win32_System_Console",
   "Win32_System_StationsAndDesktops",
   "Win32_System_SystemInformation",
   "Win32_UI_Input_KeyboardAndMouse",

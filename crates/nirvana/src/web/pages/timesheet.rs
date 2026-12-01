@@ -14,7 +14,13 @@ const HOURS: std::ops::Range<u32> = 0..24;
 #[component]
 pub(super) fn Timesheet() -> impl IntoView {
     view! {
-        <div x-data="timesheet" x-cloak x-show="loaded" x-on:slot-changed="changed">
+        <div
+            x-data="timesheet"
+            x-cloak
+            x-show="loaded"
+            x-on:slot-changed="changed"
+            x-effect="document.title = pageTitle"
+        >
             <PageHead title="Timesheet" sub="" sub_text="sub">
                 <span class="unpublished-total" x-cloak x-show="unpublished?.slots > 0">
                     <span class="unpublished-dot">"●"</span>

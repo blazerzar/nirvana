@@ -309,6 +309,11 @@ document.addEventListener("alpine:init", () => {
       return dayLabel(this.day);
     },
 
+    get pageTitle() {
+      const today = this.view === "day" && isoDate(this.day) === this.todayKey;
+      return `${today ? "Today" : this.label} · Nirvana`;
+    },
+
     get monthName() {
       return MONTHS[this.day.getMonth()];
     },

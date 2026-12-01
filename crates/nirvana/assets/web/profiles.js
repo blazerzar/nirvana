@@ -44,7 +44,7 @@ document.addEventListener("alpine:init", () => {
       this.$watch("viewing", (name) => {
         this.renaming = null;
         this.renameError = null;
-        document.title = name === null ? title : `${title} | ${name}`;
+        document.title = name === null ? title : `${name} · ${title}`;
       });
       window.addEventListener("popstate", () => this.select(nameInPath()));
       await this.load();

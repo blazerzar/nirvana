@@ -61,7 +61,7 @@ pub(super) async fn home() -> Html<String> {
 pub(super) async fn profiles(State(nirvana): State<Arc<Nirvana>>) -> Html<String> {
     let keyring = nirvana.keyring_status().await.is_ok();
     page(
-        "Profiles",
+        "Profiles · Nirvana",
         &["/profiles.css"],
         &["/profiles.js"],
         view! {
@@ -74,7 +74,7 @@ pub(super) async fn profiles(State(nirvana): State<Arc<Nirvana>>) -> Html<String
 
 pub(super) async fn timesheet() -> Html<String> {
     page(
-        "Timesheet",
+        "Nirvana",
         &["/timesheet.css"],
         &["/timesheet.js"],
         view! {
@@ -88,7 +88,7 @@ pub(super) async fn timesheet() -> Html<String> {
 pub(super) async fn setup(State(nirvana): State<Arc<Nirvana>>) -> Html<String> {
     let keyring = nirvana.keyring_status().await.is_ok();
     page(
-        "Set up Nirvana",
+        "Set up · Nirvana",
         &["/setup.css"],
         &["/setup.js"],
         view! { <Setup keyring /> },

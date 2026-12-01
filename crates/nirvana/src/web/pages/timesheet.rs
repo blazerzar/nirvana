@@ -66,6 +66,31 @@ fn Controls() -> impl IntoView {
                 <Button label="›" click="step(1)" />
             </span>
             <Button label="today" click="go(view, null)" />
+            <template x-if="view === 'day'">
+                <div class="icon-toggle" role="radiogroup" aria-label="day layout">
+                    <LayoutOption layout="timeline">
+                        <rect x="2" y="2" width="12" height="4" rx="1" fill="currentColor" />
+                        <rect
+                            x="2"
+                            y="8"
+                            width="12"
+                            height="6"
+                            rx="1"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                        />
+                    </LayoutOption>
+                    <LayoutOption layout="list">
+                        <path
+                            d="M2 3h12M2 8h12M2 13h12"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                            stroke-linecap="round"
+                        />
+                    </LayoutOption>
+                </div>
+            </template>
             <span class="legend">
                 {LEGEND
                     .iter()
@@ -83,7 +108,29 @@ fn Controls() -> impl IntoView {
     }
 }
 
-/// The days of the shown week, the timeline of the shown day and its summary.
+#[component]
+fn LayoutOption(layout: &'static str, children: Children) -> impl IntoView {
+    let selected = format!("layout === '{layout}'");
+    view! {
+        <button
+            type="button"
+            class="icon-option"
+            role="radio"
+            title=layout
+            aria-label=layout
+            x-bind:class=format!("{{ active: {selected} }}")
+            x-bind:aria-checked=selected
+            x-on:click=format!("layout = '{layout}'")
+        >
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                {children()}
+            </svg>
+        </button>
+    }
+}
+
+/// The days of the shown week, the timeline or the list of the shown day
+/// and its summary.
 #[component]
 fn Day() -> impl IntoView {
     view! {
@@ -91,7 +138,12 @@ fn Day() -> impl IntoView {
             <div>
                 <WeekStrip />
                 <div class="day-body">
-                    <Timeline />
+                    <template x-if="layout === 'timeline'">
+                        <Timeline />
+                    </template>
+                    <template x-if="layout === 'list'">
+                        <DayList />
+                    </template>
                     <DayRail />
                 </div>
             </div>
@@ -183,6 +235,52 @@ fn Timeline() -> impl IntoView {
                     </div>
                 </template>
                 <div class="now-line" x-show="now !== null" x-bind:style="{ top: `${now}%` }"></div>
+            </div>
+        </div>
+    }
+}
+
+/// The slots of the shown day from the newest, with the untracked gaps
+/// between them.
+#[component]
+fn DayList() -> impl IntoView {
+    view! {
+        <div class="day-list">
+            <template x-for="row in rows" x-bind:key="row.key">
+                <div>
+                    <template x-if="row.gap">
+                        <button class="log-gap" type="button" x-on:click="adding = true">
+                            <span x-text="row.time"></span>
+                            <span class="log-gap-line"></span>
+                            <span x-text="row.untracked"></span>
+                        </button>
+                    </template>
+                    <template x-if="!row.gap">
+                        <div
+                            class="log-card"
+                            x-bind:class="[row.kind, editing?.id === row.slot.id ? 'selected' : '']"
+                            x-on:click="editing = row.slot"
+                        >
+                            <span class="log-card-row log-card-head">
+                                <span class="log-card-time" x-text="timeRange(row.slot)"></span>
+                                <span
+                                    class="log-card-state"
+                                    x-show="row.kind !== 'running'"
+                                    x-text="row.kind === 'published' ? '✓ published' : '● unpublished'"
+                                ></span>
+                                <span class="block-duration" x-text="duration(seconds(row.slot))"></span>
+                            </span>
+                            <span class="log-card-row">
+                                <span class="block-key" x-text="row.slot.ticket.key"></span>
+                                <span class="block-title" x-text="row.slot.ticket.title"></span>
+                            </span>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <div class="day-list-empty" x-show="rows.length === 0">
+                <span x-text="`nothing logged on ${shortDay(day)}`"></span>
+                <span class="day-list-hint">"add a log or start tracking."</span>
             </div>
         </div>
     }

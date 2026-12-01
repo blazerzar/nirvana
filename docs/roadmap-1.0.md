@@ -405,6 +405,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Timesheet: edit slot.
 - [x] Timesheet: empty week view.
 - [x] Timesheet: fill week view.
+- [x] Timesheet: list layout of the day view, saved in the browser.
 - [x] Theme toggle (system, light, dark) in the sidebar, saved in the
       browser.
 - [ ] Start building screens: settings.

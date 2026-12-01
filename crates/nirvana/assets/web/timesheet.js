@@ -3,6 +3,10 @@ import { request } from "/api.js";
 const PREFIX = "/timesheet/";
 const VIEWS = ["day", "week", "month"];
 
+/** The layouts of the day view, saved in this browser under `LAYOUT`. */
+const LAYOUTS = ["timeline", "list"];
+const LAYOUT = "nirvana.dayLayout";
+
 /** The first and the last minute of the day timeline. */
 const DAY_START = 0;
 const DAY_END = 24 * 60;
@@ -254,10 +258,16 @@ document.addEventListener("alpine:init", () => {
     loaded: false,
     adding: false,
     editing: null,
+    layout: LAYOUTS[0],
     duration,
     shortDay,
 
     async init() {
+      const layout = localStorage.getItem(LAYOUT);
+      if (LAYOUTS.includes(layout)) {
+        this.layout = layout;
+      }
+      this.$watch("layout", (value) => localStorage.setItem(LAYOUT, value));
       this.read();
       history.replaceState(null, "", this.href(this.view, this.date));
       window.addEventListener("popstate", () => {
@@ -395,6 +405,25 @@ document.addEventListener("alpine:init", () => {
     get blocks() {
       const key = isoDate(this.day);
       return place(this.slotsOn(key), key, this.nowSeconds);
+    },
+
+    /** The slots of the shown day from the newest, with the untracked gaps between them. */
+    get rows() {
+      const rows = [];
+      let next = null;
+      for (const slot of this.slotsOn(isoDate(this.day)).reverse()) {
+        if (next !== null && next.started_at - slot.stopped_at >= GAP_SECONDS) {
+          rows.push({
+            key: `gap-${slot.id}`,
+            gap: true,
+            time: `${clockTime(slot.stopped_at)}–${clockTime(next.started_at)}`,
+            untracked: `${duration(next.started_at - slot.stopped_at)} untracked · + add`,
+          });
+        }
+        rows.push({ key: slot.id, slot, kind: slotKind(slot) });
+        next = slot;
+      }
+      return rows;
     },
 
     /** The keys of the days on the timeline, the shown week or the shown day. */

@@ -366,6 +366,13 @@ decisions here (rounding, single active connection, …).
   accent-subtle with a 3px accent left border; running = accent fill. A red
   now-line runs across. Hovering empty space shows a dashed ghost "+ HH:00",
   and clicking it opens the add drawer. Clicking a block opens the edit drawer.
+- **Day** (`/timesheet/day`): a week strip, the shown day and a summary rail.
+  A timeline / list toggle before the legend switches the layout of the day,
+  saved in the browser's local storage (`nirvana.dayLayout`). The list shows
+  a card per log, running first then newest first, with the time range,
+  publish state, duration, key and title. Untracked gaps of 15 min or more
+  sit between cards as a dashed line ("45m untracked · + add") that opens
+  the add drawer. An empty day shows "nothing logged on <day>".
 - **Edit/add drawer** (400px, full width on small screens): "log #id" or "add
   log", the date, fields ticket (uppercase, hint = title or "not a recent
   ticket · checked when published"), day select, start, stop, and the

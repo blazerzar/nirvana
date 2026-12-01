@@ -47,8 +47,8 @@ fn Sidebar(current: Option<&'static str>) -> impl IntoView {
 #[component]
 fn ThemeToggle() -> impl IntoView {
     view! {
-        <div class="theme-toggle" role="radiogroup" aria-label="theme" x-data>
-            <ThemeOption theme="system" title="theme: follow system">
+        <div class="icon-toggle" role="radiogroup" aria-label="theme" x-data>
+            <ThemeOption theme="system" title="system">
                 <circle
                     cx="8"
                     cy="8"
@@ -59,7 +59,7 @@ fn ThemeToggle() -> impl IntoView {
                 />
                 <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" fill="currentColor" />
             </ThemeOption>
-            <ThemeOption theme="light" title="theme: light">
+            <ThemeOption theme="light" title="light">
                 <circle cx="8" cy="8" r="3" fill="currentColor" />
                 <path
                     d="M13 8h1.6M3 8H1.4M8 13v1.6M8 3V1.4M11.54 11.54l1.13 1.13M4.46 4.46 3.33 3.33M11.54 4.46l1.13-1.13M4.46 11.54l-1.13 1.13"
@@ -68,7 +68,7 @@ fn ThemeToggle() -> impl IntoView {
                     stroke-linecap="round"
                 />
             </ThemeOption>
-            <ThemeOption theme="dark" title="theme: dark">
+            <ThemeOption theme="dark" title="dark">
                 <path d="M13 9.6A5.5 5.5 0 1 1 6.4 3a4.4 4.4 0 0 0 6.6 6.6z" fill="currentColor" />
             </ThemeOption>
         </div>
@@ -81,7 +81,7 @@ fn ThemeOption(theme: &'static str, title: &'static str, children: Children) -> 
     view! {
         <button
             type="button"
-            class="theme-option"
+            class="icon-option"
             role="radio"
             title=title
             aria-label=title

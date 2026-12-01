@@ -30,12 +30,14 @@ fn Sidebar(current: Option<&'static str>) -> impl IntoView {
                 <span class="wordmark">"nirvana"</span>
                 <span class="tag">"web"</span>
             </div>
-            <div class="nav">
-                <NavItem label="Timesheet" href=TIMESHEET current />
-                <NavItem label="Profiles" href=PROFILES current />
-            </div>
-            <div class="sidebar-footer">
-                <ThemeToggle />
+            <div class="menu">
+                <div class="nav">
+                    <NavItem label="Timesheet" href=TIMESHEET current />
+                    <NavItem label="Profiles" href=PROFILES current />
+                </div>
+                <div class="sidebar-footer">
+                    <ThemeToggle />
+                </div>
             </div>
         </nav>
     }

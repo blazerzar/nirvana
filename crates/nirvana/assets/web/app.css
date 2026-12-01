@@ -100,6 +100,10 @@ body {
   line-height: var(--line-height-snug);
 }
 
+.menu {
+  display: contents;
+}
+
 .nav {
   display: flex;
   flex-direction: column;
@@ -176,6 +180,41 @@ body {
   overflow: auto;
   padding: var(--space-300) var(--space-400);
   background: var(--bg-default);
+}
+
+@media (width < 1250px) {
+  .shell {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 52px;
+    padding: 0 var(--space-300);
+    border-right: none;
+    border-bottom: 1px solid var(--border-default);
+  }
+
+  .tag {
+    display: none;
+  }
+
+  .nav {
+    flex-direction: row;
+    margin-left: var(--space-100);
+  }
+
+  .sidebar-footer {
+    margin: 0 0 0 auto;
+  }
+
+  .content {
+    flex: 1;
+    padding: var(--space-300);
+  }
 }
 
 [x-cloak] {

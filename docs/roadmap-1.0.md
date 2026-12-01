@@ -408,7 +408,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Theme toggle (system, light, dark) in the sidebar, saved in the
       browser.
 - [ ] Start building screens: settings.
-- [ ] Responsive layouts (below 1200 px and 720 px).
+- [ ] Responsive layouts (below 1250 px and 720 px).
 - [ ] Separate profile settings from machine settings.
 - [ ] Add commands for reading and setting profile settings.
 - [ ] Desktop overview uses the profile's expected hours per day, week start

@@ -15,7 +15,7 @@ const DAY_END = 24 * 60;
 const OPENING_HOUR = 8;
 
 /** The expected work of a day, fixed until profile settings exist. */
-const EXPECTED_SECONDS = 8 * 60 * 60;
+const EXPECTED_SECONDS = 7 * 60 * 60;
 
 /** The shortest untracked time between slots of a day that counts as a gap. */
 const GAP_SECONDS = 15 * 60;

@@ -327,8 +327,8 @@ decisions here (rounding, single active connection, …).
 - **Overview**: 3 stat cards (today, week, month against a target derived from
   the profile's expected hours per day; the design shows 8h / 40h / 21×8h), each
   with a published (neutral) / unpublished (accent) bar, then a this-week
-  bar chart by day with an 8h dashed line, and a link to web. Until profile
-  settings exist the targets are fixed: 8h per day, weeks start on Monday and
+  bar chart by day with a 7h dashed line, and a link to web. Until profile
+  settings exist the targets are fixed: 7h per day, weeks start on Monday and
   the month target counts Mon–Fri. Totals follow §3 #34 (slots by the day they
   started on). Pending and failed slots count as unpublished, and the running
   slot is added live as unpublished. Durations use the CLI format without
@@ -381,7 +381,7 @@ decisions here (rounding, single active connection, …).
   published to <conn>. published logs are read-only" and close.
 - **Month** (`/timesheet/month`): 5×7 cells + a week-total column. Each cell
   has its date (today highlighted), a ● unpublished dot, the total, and a
-  bar against 8h. Footer shows the month total. Clicking a cell goes to that
+  bar against 7h. Footer shows the month total. Clicking a cell goes to that
   week. Small screens get a compact month and a day list (day chips + cards +
   "+ add log to <day>").
 - **Profiles** (`/profiles`): profile list (active badge) +

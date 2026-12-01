@@ -10,7 +10,7 @@ use crate::gui::failure::{Failure, chain};
 use crate::time::{day_start, local_date};
 
 const LOAD_FAILED: &str = "couldn't load the overview";
-pub(in crate::gui) const EXPECTED_SECONDS_PER_DAY: i64 = 8 * 3600;
+pub(in crate::gui) const EXPECTED_SECONDS_PER_DAY: i64 = 7 * 3600;
 const WEEK_START: Weekday = Weekday::Mon;
 const WORKDAYS_PER_WEEK: i64 = 5;
 
@@ -299,11 +299,11 @@ mod tests {
     }
 
     #[test]
-    fn stats_expect_eight_hours_per_workday() {
+    fn stats_expect_seven_hours_per_workday() {
         let [today, week, month] = loaded(None).stats(0);
-        assert_eq!(today.target, 8 * 3600);
-        assert_eq!(week.target, 40 * 3600);
-        assert_eq!(month.target, 21 * 8 * 3600);
+        assert_eq!(today.target, 7 * 3600);
+        assert_eq!(week.target, 35 * 3600);
+        assert_eq!(month.target, 21 * 7 * 3600);
     }
 
     #[test]

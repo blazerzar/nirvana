@@ -413,7 +413,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [ ] Separate profile settings from machine settings.
 - [ ] Add commands for reading and setting profile settings.
 - [ ] Desktop overview uses the profile's expected hours per day, week start
-      and weekends (fixed to 8h, Monday and Mon–Fri until then).
+      and weekends (fixed to 7h, Monday and Mon–Fri until then).
 
 ## CICD
 

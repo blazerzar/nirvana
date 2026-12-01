@@ -149,6 +149,7 @@ fn Day() -> impl IntoView {
             </div>
         </template>
     }
+    .into_any()
 }
 
 /// The days of the shown week with their totals and the shape of their

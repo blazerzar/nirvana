@@ -334,8 +334,7 @@ fn WeekHead() -> impl IntoView {
                     <span class="week-head-facts">
                         <span
                             class="week-day-total"
-                            x-bind:class="{ empty: !totals[cell.key] }"
-                            x-text="totals[cell.key] ? duration(totals[cell.key].seconds) : '—'"
+                            x-text="totals[cell.key] ? duration(totals[cell.key].seconds) : ''"
                         ></span>
                         <span
                             class="week-day-mark"

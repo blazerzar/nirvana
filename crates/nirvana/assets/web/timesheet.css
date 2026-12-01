@@ -502,10 +502,6 @@
   min-width: 0;
 }
 
-.week-head-facts > .empty {
-  color: var(--text-disabled);
-}
-
 .week-head-facts > .week-day-mark {
   min-width: 0;
   margin-left: 0;

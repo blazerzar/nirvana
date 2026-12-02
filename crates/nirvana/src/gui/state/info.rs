@@ -60,11 +60,13 @@ impl State {
                         .err()
                         .map(|_| Failure::new(LOG_FILE_FAILED, None))
                 });
-                return windows.open(Window::Info(info), size).then(move |window| {
-                    failure.clone().map_or_else(Task::none, |failure| {
-                        Task::done(Message::Failed(failure, window))
-                    })
-                });
+                return windows
+                    .open(Window::Info(info), size, true)
+                    .then(move |window| {
+                        failure.clone().map_or_else(Task::none, |failure| {
+                            Task::done(Message::Failed(failure, window))
+                        })
+                    });
             }
             Message::ShowLogs => {
                 if let Some((window, Ok(log_file))) = windows

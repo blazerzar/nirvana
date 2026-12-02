@@ -13,9 +13,10 @@ pub(super) enum Window {
 pub(super) struct Windows(BTreeMap<window::Id, Window>);
 
 impl Windows {
-    pub(super) fn open(&mut self, kind: Window, size: Size) -> Task<window::Id> {
+    pub(super) fn open(&mut self, kind: Window, size: Size, visible: bool) -> Task<window::Id> {
         let (id, open) = window::open(window::Settings {
             size,
+            visible,
             ..window::Settings::default()
         });
         self.0.insert(id, kind);

@@ -27,6 +27,8 @@ const RESTORE_CHECKS: u8 = 20;
 pub(super) struct Gui {
     nirvana: Option<Result<Arc<Nirvana>, Failure>>,
     windows: Windows,
+    /// The main window is shown once its first data is loaded.
+    main_shown: bool,
     appearance: appearance::State,
     idle_dialog: Option<idle_dialog::Dialog>,
     info: info::State,
@@ -109,6 +111,7 @@ impl Gui {
         let gui = Self {
             nirvana: None,
             windows: Windows::default(),
+            main_shown: false,
             appearance: appearance::State::default(),
             idle_dialog: None,
             info: info::State::default(),
@@ -191,8 +194,13 @@ impl Gui {
                     message,
                     profile::Message::Loaded(..) | profile::Message::Refreshed(_)
                 );
+                let open = if matches!(message, profile::Message::Missing) {
+                    self.reveal_main()
+                } else {
+                    self.open_main()
+                }
+                .discard();
                 profile::update(&mut self.profile, message);
-                let open = self.open_main().discard();
                 let tracking = if loaded {
                     self.update(Message::Tracking(tracking::Message::Load))
                 } else {
@@ -316,10 +324,15 @@ impl Gui {
                 return self.show_error_in_main(failure);
             }
             Message::Listing(message) => {
-                return self
+                let today = matches!(message, listing::Message::TodayLoaded(_));
+                let update = self
                     .listing
                     .update(message, self.nirvana.as_ref())
                     .map(Message::Listing);
+                if !today {
+                    return update;
+                }
+                return Task::batch([update, self.reveal_main().discard()]);
             }
             Message::Overview(overview::Message::Failed(failure)) => {
                 return self.show_error_in_main(failure);
@@ -504,22 +517,35 @@ impl Gui {
     }
 
     fn show_error_in_main(&mut self, failure: Failure) -> Task<Message> {
-        self.open_main()
+        self.reveal_main()
             .map(move |window| Message::Failed(window, failure.clone()))
     }
 
     /// Opens the main window, or restores and focuses it.
     fn show_main(&mut self) -> Task<Message> {
-        self.open_main().then(|window| {
+        self.reveal_main().then(|window| {
             window::minimize(window, false).chain(focus_restored(window, RESTORE_CHECKS))
         })
     }
 
+    /// Opens the main window hidden, so its first frames are drawn while
+    /// its data loads.
     fn open_main(&mut self) -> Task<window::Id> {
         match self.windows.main() {
             Some(id) => Task::done(id),
-            None => self.windows.open(Window::Main, views::MAIN_WINDOW_SIZE),
+            None => self
+                .windows
+                .open(Window::Main, views::MAIN_WINDOW_SIZE, false),
         }
+    }
+
+    /// Opens the main window and shows it the first time.
+    fn reveal_main(&mut self) -> Task<window::Id> {
+        let open = self.open_main();
+        if std::mem::replace(&mut self.main_shown, true) {
+            return open;
+        }
+        open.then(|id| window::set_mode(id, window::Mode::Windowed).chain(Task::done(id)))
     }
 
     pub(super) fn subscription(&self) -> Subscription<Message> {

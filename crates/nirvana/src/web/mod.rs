@@ -507,7 +507,7 @@ mod tests {
 
     #[tokio::test]
     async fn lets_browser_keep_fonts_and_images() {
-        for path in ["/fonts/Inter/Bold.ttf", "/logo.svg"] {
+        for path in ["/fonts/Inter/Bold.ttf", "/logo.svg", "/favicon.svg"] {
             let response = get(HOST_VALUE, path).await;
 
             assert_eq!(response.headers()[CACHE_CONTROL], "max-age=86400", "{path}");

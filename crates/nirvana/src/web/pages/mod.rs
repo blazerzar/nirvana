@@ -32,7 +32,7 @@ fn page(
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
                 <title>{title}</title>
-                <link rel="icon" href="/logo.svg" />
+                <link rel="icon" href="/favicon.svg" />
                 <script src="/theme.js"></script>
                 <link rel="stylesheet" href="/tokens.css" />
                 <link rel="stylesheet" href="/app.css" />

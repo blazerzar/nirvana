@@ -4,6 +4,8 @@ mod components;
 mod design_system;
 mod failure;
 mod idle;
+#[cfg(target_os = "macos")]
+mod reopen;
 mod shortcuts;
 mod state;
 mod views;

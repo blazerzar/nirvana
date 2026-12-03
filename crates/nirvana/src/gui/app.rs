@@ -10,6 +10,8 @@ use tracing::{error, info};
 use super::components::LogicalScroll;
 use super::failure::{Failure, chain};
 use super::idle::{self, Period};
+#[cfg(target_os = "macos")]
+use super::reopen;
 use super::shortcuts::Shortcut;
 use super::state::profile::{self, ProfileState};
 use super::state::settings::IdleAfter;
@@ -29,6 +31,9 @@ pub(super) struct Gui {
     windows: Windows,
     /// The main window is shown once its first data is loaded.
     main_shown: bool,
+    /// On macOS the main window is hidden instead of closed, and shown again
+    /// from the Dock.
+    main_hidden: bool,
     appearance: appearance::State,
     idle_dialog: Option<idle_dialog::Dialog>,
     info: info::State,
@@ -74,6 +79,7 @@ pub(super) struct Loaded {
 pub(super) enum Message {
     /// `None` when another GUI is already running.
     Loaded(Result<Option<Loaded>, Arc<NirvanaError>>),
+    CloseRequested(window::Id),
     Closed(window::Id),
     Opened(window::Id),
     Rescaled(window::Id, f32),
@@ -112,6 +118,7 @@ impl Gui {
             nirvana: None,
             windows: Windows::default(),
             main_shown: false,
+            main_hidden: false,
             appearance: appearance::State::default(),
             idle_dialog: None,
             info: info::State::default(),
@@ -161,6 +168,14 @@ impl Gui {
                 self.nirvana = Some(Err(failure.clone()));
                 return self.show_error_in_main(failure);
             }
+            Message::CloseRequested(id) if self.windows.main() == Some(id) => {
+                if cfg!(target_os = "macos") && matches!(self.nirvana, Some(Ok(_))) {
+                    self.main_hidden = true;
+                    return window::set_mode(id, window::Mode::Hidden);
+                }
+                return window::close(id);
+            }
+            Message::CloseRequested(_) => {}
             Message::Closed(id) => {
                 self.toast.close(id);
                 if let Some(Window::Main) = self.windows.remove(id) {
@@ -168,7 +183,15 @@ impl Gui {
                 }
             }
             Message::Opened(id) => {
-                return window::scale_factor(id).map(move |factor| Message::Rescaled(id, factor));
+                let rescale =
+                    window::scale_factor(id).map(move |factor| Message::Rescaled(id, factor));
+                #[cfg(target_os = "macos")]
+                if self.windows.main() == Some(id) {
+                    return window::run(id, |_| reopen::register())
+                        .discard()
+                        .chain(rescale);
+                }
+                return rescale;
             }
             Message::Rescaled(id, factor) => {
                 if self.windows.main() == Some(id) {
@@ -521,9 +544,15 @@ impl Gui {
             .map(move |window| Message::Failed(window, failure.clone()))
     }
 
-    /// Opens the main window, or restores and focuses it.
+    /// Opens the main window, or shows, restores and focuses it.
     fn show_main(&mut self) -> Task<Message> {
-        self.reveal_main().then(|window| {
+        let open = self.reveal_main();
+        let open = if std::mem::take(&mut self.main_hidden) {
+            open.then(windowed)
+        } else {
+            open
+        };
+        open.then(|window| {
             window::minimize(window, false).chain(focus_restored(window, RESTORE_CHECKS))
         })
     }
@@ -545,13 +574,14 @@ impl Gui {
         if std::mem::replace(&mut self.main_shown, true) {
             return open;
         }
-        open.then(|id| window::set_mode(id, window::Mode::Windowed).chain(Task::done(id)))
+        open.then(windowed)
     }
 
     pub(super) fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             appearance::subscription().map(Message::Appearance),
             shortcuts::listen(),
+            window::close_requests().map(Message::CloseRequested),
             window::close_events().map(Message::Closed),
             window::open_events().map(Message::Opened),
             event::listen_with(rescaled),
@@ -559,6 +589,8 @@ impl Gui {
             self.idle_subscription(),
             self.changes_subscription(),
             self.show_subscription(),
+            #[cfg(target_os = "macos")]
+            reopen::subscription().map(|()| Message::Show),
         ])
     }
 
@@ -655,6 +687,10 @@ fn rescaled(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
     }
 }
 
+fn windowed(id: window::Id) -> Task<window::Id> {
+    window::set_mode(id, window::Mode::Windowed).chain(Task::done(id))
+}
+
 /// Focuses the window once it is no longer minimized, since restoring a
 /// window can finish after the restore was requested.
 fn focus_restored(window: window::Id, checks_left: u8) -> Task<Message> {
@@ -680,4 +716,45 @@ async fn load() -> Result<Option<Loaded>, NirvanaError> {
 fn reload_settings(nirvana: Arc<Nirvana>) -> Task<Message> {
     Task::future(async move { nirvana.desktop_settings().await.ok() })
         .and_then(|settings| Task::done(Message::SettingsReloaded(settings)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn gui_with_main(nirvana: Result<Arc<Nirvana>, Failure>) -> (Gui, window::Id) {
+        let (mut gui, _) = Gui::new();
+        gui.nirvana = Some(nirvana);
+        let _ = gui.reveal_main();
+        let main = gui.windows.main().expect("the main window is open");
+        (gui, main)
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn closed_main_window_stays_hidden_until_shown() {
+        let dir = tempfile::tempdir().unwrap();
+        let nirvana = Nirvana::open_in(dir.path()).await.unwrap();
+        let (mut gui, main) = gui_with_main(Ok(Arc::new(nirvana)));
+
+        let _ = gui.update(Message::CloseRequested(main));
+        assert!(gui.main_hidden);
+        assert_eq!(gui.windows.main(), Some(main));
+
+        let _ = gui.update(Message::Profile(profile::Message::Missing));
+        assert!(gui.main_hidden);
+        assert_eq!(gui.windows.main(), Some(main));
+
+        let _ = gui.update(Message::Show);
+        assert!(!gui.main_hidden);
+        assert_eq!(gui.windows.main(), Some(main));
+    }
+
+    #[test]
+    fn main_window_closes_after_a_startup_failure() {
+        let (mut gui, main) = gui_with_main(Err(Failure::new("failed", None)));
+
+        let _ = gui.update(Message::CloseRequested(main));
+        assert!(!gui.main_hidden);
+    }
 }

@@ -28,6 +28,9 @@ version = "0.14.0"
 default-features = false
 features = ["advanced", "canvas", "svg", "wgpu", "tokio", "web-colors", "x11", "wayland"]
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.5.2"
+
 [target.'cfg(target_os = "windows")'.dependencies.windows]
 version = "0.62"
 features = [

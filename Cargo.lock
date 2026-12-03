@@ -3827,6 +3827,7 @@ dependencies = [
  "indicatif",
  "leptos",
  "nirvana-core",
+ "objc2 0.5.3",
  "opener",
  "reqwest",
  "secrecy",

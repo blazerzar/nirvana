@@ -48,6 +48,7 @@ impl Windows {
             size,
             visible,
             icon: icon(),
+            exit_on_close_request: !matches!(kind, Window::Main),
             ..window::Settings::default()
         });
         self.0.insert(id, kind);

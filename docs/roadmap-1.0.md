@@ -279,9 +279,10 @@ logged from the start.
 
 ## CICD
 
-- [ ] Need to start releasing automatically (release-plz or git-cliff from
-      conventional commits).
-- [ ] Sign release tags in CICD.
+- [x] Release automatically: `mise run release` opens a PR that bumps the
+      version (git-cliff from conventional commits), CI tags and releases
+      after the merge (implementation guide §12.5).
+- [x] Attest release builds in CICD (release tags stay unsigned).
 - [ ] This is the first time we are having a full standalone result.
 
 ## Stage 1 review

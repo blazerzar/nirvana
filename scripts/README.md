@@ -65,6 +65,11 @@ are generated at https://linear.app/settings/account/security.
 - `NIRVANA_E2E_JIRA_PROJECT` and `NIRVANA_E2E_LINEAR_TEAM`: the Jira project
   key and the Linear team key the tests create their issues in.
 
+## Releasing
+
+`mise run release [version]` opens the release PR (implementation guide
+§12.5). It needs `gh`, logged in to GitHub.
+
 ## Adding scripts
 
 Add an executable `scripts/<kind>/<name>.sh` with `#MISE` and `#USAGE`

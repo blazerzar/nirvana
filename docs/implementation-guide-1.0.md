@@ -14,7 +14,9 @@ across many sessions. Keep both files up to date as decisions change.
   `config.toml`).
 - Conventional commits from Prep onward.
 - All commits and tags are signed (SSH key, `commit.gpgsign` and
-  `tag.gpgsign` on). Never create unsigned commits.
+  `tag.gpgsign` on). Never create unsigned commits. Release tags are the
+  exception: CI creates them unsigned with the release, and the build
+  provenance attestations cover the released files (§12.5).
 
 ## 2. Target shape of 1.0
 
@@ -48,7 +50,7 @@ worklogs.
 | 9 | **Portal stack: Leptos vs Phoenix, decided at the Stage 2 review** (see §8). Until then the Portal contract stays language-neutral. | |
 | 10 | Local web: **server-rendered Leptos + Alpine.js + axum REST API in the `nirvana` binary.** No WebAssembly. The server renders HTML with Leptos `view!` components and `.to_html()`, using only the `ssr` feature, with no hydration and no `leptos_axum`. Alpine.js handles state in the browser. It is vendored at a pinned version and calls the API with `fetch`. The API is an axum REST API under `/api` with plain JSON bodies, not the JSON:API spec. It is the only way into nirvana: the web page uses it, and browser extensions can later. Errors are the HTTP status plus `{ "error": "<message>" }`. The server lives in the `nirvana` binary, in `src/web/`, and core stays free of HTTP. It runs inside the GUI when `gui.server` is on, and headless with `nirvana serve`, both on port `core.port` (default 5167). Security: it binds only to `127.0.0.1` and checks `Host` on every request. It accepts only `127.0.0.1:<port>` as `Host`, not `localhost`, so the web has a single origin. An `/api` request needs the web key (#36). A mutating request needs `Content-Type: application/json`, and its `Origin`, when present, must be `http://127.0.0.1:<port>`. Responses come only from response types (DTOs), so tokens are never returned. The first pages are an empty home page, then `/setup`. | |
 | 11 | **Migration tests are mandatory**: 0.3.0-alpha DB and config fixtures are checked in, never edited, and run in CI (§5). | Guarantees the compatibility promise. |
-| 12 | **Linear history only, no merge commits.** Feature PRs are squash-merged into `dev-1.0`, `main` is only fast-forwarded to `dev-1.0`. Code review is done by agents on the PR (§12). | |
+| 12 | **Linear history only, no merge commits.** Feature PRs are squash-merged into `main`. Code review is done by agents on the PR (§12). | |
 | 13 | **Logging with `tracing`** to a single `nirvana.log`, **no rotation**. On macOS the log lives in `~/Library/Logs/nirvana/` (other locations in `paths.rs` module docs). Levels: `info` for user issued commands (start, stop, publish, config `X` changed from `a` to `b`) and DB and config migrations, `warn`, `error`, `debug` for everything else, `trace` for dev only logs (compiled out in release with `release_max_level_debug`). Only our crates are logged, at `info` by default (`trace` in dev mode). `[log] level` in `config.toml` (new in schema version 2, written only when set) sets the level for our crates only and overrides the dev mode default. `NIRVANA_LOG` (full filter directive) overrides both and is the only way to log dependencies (sqlx, sea-orm). Each frontend logs the commands it runs at `info` after they succeed, with the names the user chose. `nirvana-core` logs at `debug`, except DB and config migrations at `info` and `warn` and `error` events. `nirvana-core` owns the log file, format and filters and exposes them as a `Layer` (`logging::file_layer`). The `nirvana` binary only installs it and sets the max level feature, as `tracing` recommends for libraries. Stdout output for GUI dev comes later. | macOS convention. Level scheme follows `tracing` verbosity order. |
 | 14 | **One running slot per profile**, enforced by `unique (profile_id) where stopped_at is null`. Getting, starting and stopping the running slot works on the active profile. | Easier to show the state to the user than one running slot across profiles. |
 | 15 | **Legacy detection + backup.** Before applying pending migrations to an existing DB, the DB is copied to `data_dir/backup` with `VACUUM INTO`, a consistent single-file snapshot that includes rows still in the `-wal` file. The baseline migrations `m0001` and `m0002` skip their work when `user_version` is 2, which every released 0.x DB has. Every step is logged. The config does the same in the Config stage. | Never lose user data on upgrade. |
@@ -75,6 +77,7 @@ worklogs.
 | 36 | **Web key.** Every `/api` request needs `Authorization: Bearer <key>`, otherwise it gets 401. The key is 32 random bytes as hex, in `web.key` in the data dir (`AppPaths`), created with `0600` on Unix (Windows: the user's `AppData` ACL). Core reads it and creates it when missing, by writing a temporary file and hard linking it to `web.key`, so concurrent starts agree and the file never exists without its key. A rotation writes a temporary file and renames it over `web.key`, and a file holding an invalid key is replaced the same way. Starting the server creates it. The server reads the key when it starts and the guard holds it in memory and compares in constant time, so a rotation applies when the server starts again, and a key that cannot be read stops the server from starting. `nirvana serve --key` prints the key and `nirvana serve --rotate-key` replaces it and prints the new one, both without serving. Scripts read it with `nirvana serve --key` or from the file and send it as the bearer header. The browser gets it in the URL fragment, `http://127.0.0.1:<port>/#key=<key>`, which is never sent to the server: the page saves it in `localStorage`, removes the fragment with `history.replaceState`, and every `fetch` sends it as the bearer header. The page checks the key with `/api/info` on load. A 401 clears the stored key and shows "Open nirvana web from the app or with nirvana serve." `nirvana serve` prints the URL without the key, and with it when given `--with-key`. The GUI reads the key on every open, writes a page that redirects to the URL with the key (`<meta http-equiv="refresh">`) to `web.html` in the data dir, created with `0600` on Unix like `web.key`, and opens that file. Pages and assets need no key, so pages render no user data, and all data comes from `/api`. The key is never logged: the startup log keeps the URL without it. The `Origin` check stays for browsers but is skipped when `Origin` is absent, so scripts need only the key and the JSON content type. | Other OS users on the machine can reach `127.0.0.1` and set any `Host` and `Origin`, and file permissions are what keep them out. TLS would add nothing on loopback. Cookies on `127.0.0.1` are sent to every port, so any other local server the browser visits would get them, while `localStorage` is scoped to the origin, port included. A fragment never reaches the server or its logs. A URL passed to `opener` is a process argument other users can see in `ps`, and on Linux it stays in the browser's command line when `xdg-open` starts the browser, so the GUI passes only the path of the redirect page, which file permissions protect. A one-time code in the URL would still be in `ps` for another user to redeem first. Browser extensions use the same key, pasted into their options. |
 | 37 | **Busy controls keep their look.** While a web action saves, its controls ignore clicks and submits instead of being disabled, so they do not re-render. `disabled` is only for controls that cannot be used (e.g. invalid input, squash without publish). | Disabling toggles and buttons for the length of a request makes them flash. |
 | 38 | **Packaging.** The app is named Nirvana (`Nirvana.app`, install folder, Start menu, Dock) and the binary `nirvana`. macOS bundle identifier `io.github.blazerzar.nirvana`, Windows publisher Blaž Erzar. `mise run package` builds one installer per architecture into `target/package` (`Nirvana-<version>-macos-<arch>.dmg`, `Nirvana-<version>-windows-<arch>-setup.exe`). The macOS app is ad-hoc signed until Stage 2 (Developer ID signing and notarization). | Maintainer's choice. |
+| 39 | **Releases.** `mise run release [version]` opens a PR that only bumps the workspace version, computed with git-cliff from the conventional commits since the last `v*` tag unless given. After the merge, CI on `main` sees a version without a tag and creates the GitHub release, and with it the tag, with the installers, Linux binaries, `SHA256SUMS`, build provenance attestations and notes from git-cliff (features, fixes, performance and breaking changes). The released files are the ones the e2e tests ran on. No `CHANGELOG.md`, the GitHub releases are the changelog. | No release-plz and no GitHub App: a PR opened by the maintainer runs CI, and the release and its tag are created in the same run, so no other workflow needs to be triggered. No signed tags: a key in CI proves no more than the tag ruleset and immutable releases, and the attestations tie the files to the workflow and commit. |
 
 ## 4. Current codebase (0.3.0-alpha) - what exists
 
@@ -615,12 +618,9 @@ possible now:
 3. Notes: export them before dropping the column?
 4. Linux packaging format (AppImage / deb / Flatpak) and Linux tray support in
    Iced.
-5. Branch flow after 1.0: keep `dev-1.0` (or a `dev` branch) or PR straight
-   into `main`. Release PRs (release-plz) that land on `main` must not break
-   the fast-forward from the dev branch.
-6. Logging to the terminal when running with `cargo run` (dev mode): stdout
+5. Logging to the terminal when running with `cargo run` (dev mode): stdout
    or stderr, and should it replace or add to the log file?
-7. Release boundary: the first standalone release (Stage 1 CICD) freezes the
+6. Release boundary: the first standalone release (Stage 1 CICD) freezes the
    DB and config schema it ships. Later changes then need migrations and
    fixtures from that release too. Until then, 1.0 migrations can still be
    edited.
@@ -680,10 +680,9 @@ History is linear everywhere. There are no merge commits.
 
 ### 12.1 Branches
 
-- `main` is the released state. Until 1.0 nothing is committed to `main`
-  directly, so `dev-1.0` is always a fast-forward of `main`.
-- `dev-1.0` is the integration branch. Changes land only through PRs.
-- Feature branches come off `dev-1.0`, one per roadmap item, named
+- `main` is the integration branch. Changes land only through PRs. Releases
+  are the `v*` tags on `main`.
+- Feature branches come off `main`, one per roadmap item, named
   `<stage>/<topic>` (e.g. `prep/ci`, `cleanup/remove-gui`). They are
   short-lived and deleted after merge.
 
@@ -694,8 +693,8 @@ History is linear everywhere. There are no merge commits.
 - The PR title is a conventional commit (`feat(core): ...`). It becomes the
   squash commit message, so CI checks the PR title. Commits on the feature
   branch do not need to be clean.
-- Keep the feature branch up to date by rebasing on `dev-1.0` and force
-  pushing the feature branch (never `dev-1.0` or `main`).
+- Keep the feature branch up to date by rebasing on `main` and force
+  pushing the feature branch (never `main`).
 - What a review checks is listed in `AGENTS.md` (Reviewing PRs).
 
 ### 12.3 Code review
@@ -707,47 +706,75 @@ reviews come from agents:
 2. On the PR: `/code-review <PR#> --comment` posts findings as inline
    comments. Each comment is fixed or answered, then resolved. Unresolved
    comments block the merge.
-3. Stage 1 and Stage 2 reviews: `/code-review ultra` on `dev-1.0`, plus a
+3. Stage 1 and Stage 2 reviews: `/code-review ultra` on `main`, plus a
    manual read of the diff since the previous stage.
 
 ### 12.4 Merging
 
-- Feature branch into `dev-1.0`: **squash merge** in the GitHub UI. GitHub
+- Feature branch into `main`: **squash merge** in the GitHub UI. GitHub
   signs the squash commit with its own key, which shows as Verified.
-- `dev-1.0` into `main`: **fast-forward** from a local clone after `ci-ok` is
-  green on `dev-1.0`:
 
-  ```sh
-  git fetch origin
-  git push origin origin/dev-1.0:main
-  ```
+### 12.5 Releases
 
-  The push is rejected if it is not a fast-forward. Optionally open a
-  `dev-1.0` → `main` PR first for visibility; GitHub marks it merged when the
-  push lands.
+1. On an up to date `main` with a clean working tree, run
+   `mise run release [version]`. Without a version it is computed with
+   git-cliff from the commits since the last `v*` tag (`cliff.toml`, breaking
+   changes bump the minor version while on 0.x). From a pre-release tag
+   git-cliff only bumps the pre-release, so give the version explicitly.
+2. The task shows the release notes, commits the version bump to
+   `Cargo.toml` and `Cargo.lock` on a detached `HEAD`, pushes it as
+   `release/v<version>`, opens the PR `chore(release): v<version>` with the
+   notes as its body and enables auto-merge. No local branch is created.
+3. GitHub squash-merges the PR once `ci-ok` and `pr-title` pass.
+4. CI on the push to `main` runs the `version` job: the pushed commit changes
+   the workspace version and it has no tag yet, so the `release` job runs
+   after `ci-ok` and the e2e tests
+   pass. It takes the installers and Linux binaries from the same run, or
+   from the PR run when the push is skipped as already tested, packages the
+   Linux binaries as `Nirvana-<version>-linux-<arch>.tar.gz`, writes
+   `SHA256SUMS`, attests the build provenance and creates the release
+   `Nirvana <version>` with the notes from git-cliff. `gh release create`
+   creates the tag `v<version>` on the pushed commit. Versions with a
+   pre-release part are marked as pre-releases.
 
-### 12.5 GitHub settings
+A failed `release` job can be re-run with **Re-run failed jobs**. The tag
+is created only when the release is published, so a failed job leaves no
+tag behind, at most a draft release to delete.
+
+If another PR merges right after the release PR, the queued run of the
+release PR can be cancelled and the next run does not release, because its
+commit does not change the version. Re-run the cancelled run to release.
+
+### 12.6 GitHub settings
 
 Account (Settings → SSH and GPG keys):
 
 - The SSH signing key is added as a **Signing key** (not only as an
   authentication key), otherwise commits do not show as Verified.
 
-Repository → Settings → General → Pull Requests:
+Repository → Settings → General:
 
-- Allow merge commits: **off**.
-- Allow squash merging: **on**, default commit message **Pull request title**.
-- Allow rebase merging: **off**.
-- Always suggest updating pull request branches: **on**.
-- Automatically delete head branches: **on**.
+- Pull Requests:
+  - Allow merge commits: **off**.
+  - Allow squash merging: **on**, default commit message **Pull request
+    title**.
+  - Allow rebase merging: **off**.
+  - Always suggest updating pull request branches: **on**.
+  - Allow auto-merge: **on** (used by the release PR).
+  - Automatically delete head branches: **on**.
+- Releases: Enable release immutability: **on**.
 
 Repository → Settings → Actions → General:
 
 - Workflow permissions: **Read repository contents and packages permissions**.
 
-Repository → Settings → Rules → Rulesets → New branch ruleset **`dev-1.0`**:
+Repository → Settings → Environments → **`release`**:
 
-- Enforcement status: **Active**. Target branches: `dev-1.0`. Bypass list:
+- Deployment branches and tags: **Selected branches**, `main`.
+
+Repository → Settings → Rules → Rulesets → New branch ruleset **`main`**:
+
+- Enforcement status: **Active**. Target branches: `main`. Bypass list:
   empty.
 - Restrict deletions: **on**.
 - Require linear history: **on**.
@@ -758,17 +785,14 @@ Repository → Settings → Rules → Rulesets → New branch ruleset **`dev-1.0
   - Allowed merge methods: **Squash** only.
 - Require status checks to pass: **on**
   - Require branches to be up to date before merging: **on**.
-  - Status checks: **`ci-ok`** and **`pr-title`** (add them after CI has run
-    once).
+  - Status checks: **`ci-ok`** and **`pr-title`**.
 - Block force pushes: **on**.
 
-Repository → Settings → Rules → Rulesets → New branch ruleset **`main`**:
+Repository → Settings → Rules → Rulesets → New tag ruleset **`releases`**:
 
-- Enforcement status: **Active**. Target branches: `main`. Bypass list:
-  **Repository admin**, mode **Always** (needed for the fast-forward push).
+- Enforcement status: **Active**. Target tags: `v*`. Bypass list: empty.
+- Restrict updates: **on**.
 - Restrict deletions: **on**.
-- Restrict updates: **on** (only the bypass list can push).
-- Require linear history: **on**.
-- Require signed commits: **on**.
-- Require status checks to pass: **on**, status check **`ci-ok`**.
 - Block force pushes: **on**.
+
+Tag creation stays open, so the CI token can create release tags.

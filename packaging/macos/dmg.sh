@@ -3,8 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
-cargo build --release --locked -p nirvana
-
 pkgid=$(cargo pkgid -p nirvana)
 version=${pkgid##*[#@]}
 arch=$(uname -m)

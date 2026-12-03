@@ -1,9 +1,6 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..\..')
 
-cargo build --release --locked -p nirvana
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
 $version = (cargo pkgid -p nirvana) -replace '.*[#@]', ''
 $arch = switch -Wildcard ((rustc -vV) -match '^host: ') {
     '*aarch64*' { 'arm64' }

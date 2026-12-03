@@ -24,10 +24,11 @@ ArchitecturesAllowed={#Architectures}
 ArchitecturesInstallIn64BitMode={#Architectures}
 OutputBaseFilename=Nirvana-{#Version}-windows-{#Arch}-setup
 SetupIconFile=..\icons\nirvana.ico
+UninstallDisplayName=Nirvana
 UninstallDisplayIcon={app}\nirvana.exe
 CloseApplications=yes
 ChangesEnvironment=yes
-WizardStyle=modern
+WizardStyle=modern dynamic
 
 [Tasks]
 Name: desktopicon; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

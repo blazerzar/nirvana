@@ -9,13 +9,14 @@ pkgid=$(cargo pkgid -p nirvana)
 version=${pkgid##*[#@]}
 arch=$(uname -m)
 
-package=target/package
+target=${CARGO_TARGET_DIR:-target}
+package=$target/package
 app=$package/Nirvana.app
 plist=$app/Contents/Info.plist
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp target/release/nirvana "$app/Contents/MacOS/"
+cp "$target/release/nirvana" "$app/Contents/MacOS/"
 cp packaging/icons/Assets.car packaging/icons/nirvana.icns "$app/Contents/Resources/"
 cp packaging/macos/Info.plist "$plist"
 plutil -replace CFBundleShortVersionString -string "${version%%-*}" "$plist"

@@ -348,7 +348,7 @@ thorough review to make sure we are not bringing any problems into the next stag
 - [x] Single instance through the change notification socket.
 - [x] We need to support CLI and GUI in the same binary.
 - [x] We need to make sure such binary works on macOS (.dmg).
-- [ ] We need to make sure such binary works on Windows.
+- [x] We need to make sure such binary works on Windows.
 - [ ] We need to make sure such binary works on Linux.
 - [x] Start building screens: main (tracking, not tracking), start / switch
       form, publish modal, settings, first launch.

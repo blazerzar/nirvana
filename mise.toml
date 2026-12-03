@@ -66,6 +66,7 @@ run = [
 [tasks.package]
 description = "Build the installer for this OS (.dmg on macOS, setup .exe on Windows) into target/package"
 run = "packaging/macos/dmg.sh"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File packaging/windows/setup.ps1"
 
 [tasks.coverage]
 description = "Run tests with coverage and write HTML and LCOV reports to target/llvm-cov"

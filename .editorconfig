@@ -9,3 +9,6 @@ indent_size = 4
 
 [*.{pkl,toml,yml,yaml,json,css,js}]
 indent_size = 2
+
+[*.iss]
+charset = utf-8-bom

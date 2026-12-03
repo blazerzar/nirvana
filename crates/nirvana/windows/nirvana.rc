@@ -1,0 +1,34 @@
+#pragma code_page(65001)
+
+#include <winver.h>
+
+1 ICON "../../../packaging/icons/nirvana.ico"
+1 24 "nirvana.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+PRODUCTVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Blaž Erzar"
+            VALUE "FileDescription", "Nirvana"
+            VALUE "FileVersion", VERSION
+            VALUE "InternalName", "nirvana"
+            VALUE "OriginalFilename", "nirvana.exe"
+            VALUE "ProductName", "Nirvana"
+            VALUE "ProductVersion", VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

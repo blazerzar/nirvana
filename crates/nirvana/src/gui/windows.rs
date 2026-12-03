@@ -4,6 +4,36 @@ use iced::{Size, Task, window};
 
 use super::state::info::Info;
 
+const ICON: &[u8] = include_bytes!("../../../../packaging/icons/nirvana.ico");
+#[cfg(windows)]
+const WINDOW_ICON_SIZE: u8 = 32;
+
+fn icon() -> Option<window::Icon> {
+    let image = icon_image()?.into_rgba8();
+    let (width, height) = image.dimensions();
+    window::icon::from_rgba(image.into_raw(), width, height).ok()
+}
+
+#[cfg(windows)]
+fn icon_image() -> Option<image::DynamicImage> {
+    let count = u16::from_le_bytes(ICON.get(4..6)?.try_into().ok()?);
+    let entry = ICON
+        .get(6..)?
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .take(count.into())
+        .find(|entry| entry[0] == WINDOW_ICON_SIZE)?;
+    let size = u32::from_le_bytes(entry[8..12].try_into().ok()?) as usize;
+    let offset = u32::from_le_bytes(entry[12..16].try_into().ok()?) as usize;
+    image::load_from_memory(ICON.get(offset..offset + size)?).ok()
+}
+
+#[cfg(not(windows))]
+fn icon_image() -> Option<image::DynamicImage> {
+    image::load_from_memory_with_format(ICON, image::ImageFormat::Ico).ok()
+}
+
 pub(super) enum Window {
     Main,
     Info(Info),
@@ -17,6 +47,7 @@ impl Windows {
         let (id, open) = window::open(window::Settings {
             size,
             visible,
+            icon: icon(),
             ..window::Settings::default()
         });
         self.0.insert(id, kind);
@@ -42,5 +73,22 @@ impl Windows {
             Window::Info(info) => Some((*id, info)),
             Window::Main => None,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn icon_decodes() {
+        assert!(icon().is_some());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn window_icon_is_small_frame() {
+        let image = icon_image().unwrap();
+        assert_eq!(image.width(), u32::from(WINDOW_ICON_SIZE));
     }
 }

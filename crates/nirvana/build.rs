@@ -1,11 +1,17 @@
 use std::process::Command;
 
 fn main() {
-    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
-        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/windows/nirvana.manifest");
-        println!("cargo:rustc-link-arg-bins=/MANIFEST:EMBED");
-        println!("cargo:rustc-link-arg-bins=/MANIFESTINPUT:{manifest}");
-    }
+    embed_resource::compile(
+        "windows/nirvana.rc",
+        [
+            concat!("VERSION=\"", env!("CARGO_PKG_VERSION"), "\""),
+            concat!("VERSION_MAJOR=", env!("CARGO_PKG_VERSION_MAJOR")),
+            concat!("VERSION_MINOR=", env!("CARGO_PKG_VERSION_MINOR")),
+            concat!("VERSION_PATCH=", env!("CARGO_PKG_VERSION_PATCH")),
+        ],
+    )
+    .manifest_required()
+    .unwrap();
 
     let git_log = Command::new("git")
         .args(["log", "-1", "--format=%H%n%h%n%cs"])

@@ -40,6 +40,7 @@ Tool versions are pinned in `mise.toml` (`mise install`). Git hooks run through
 | Fix formatting | `mise run fix` |
 | Test coverage (HTML in `target/llvm-cov/html`) | `mise run coverage` |
 | E2E tests against Jira Cloud and Linear | `mise run test-e2e` |
+| Build the installer for this OS (in `target/package`) | `mise run package` |
 
 - Formatting: `cargo +$NIGHTLY_TOOLCHAIN fmt` (Rust, pinned nightly rustfmt
   for import grouping, installed by `mise run setup`), dprint (TOML, YAML,

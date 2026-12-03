@@ -63,6 +63,10 @@ run = [
   "infisical run --silent --path=/e2e -- cargo test --locked -p nirvana --test e2e -- --ignored",
 ]
 
+[tasks.package]
+description = "Build the installer for this OS (.dmg on macOS, setup .exe on Windows) into target/package"
+run = "packaging/macos/dmg.sh"
+
 [tasks.coverage]
 description = "Run tests with coverage and write HTML and LCOV reports to target/llvm-cov"
 depends = ["setup-coverage"]

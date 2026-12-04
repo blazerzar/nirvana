@@ -3812,7 +3812,7 @@ checksum = "60993920e071b0c9b66f14e2b32740a4e27ffc82854dcd72035887f336a09a28"
 
 [[package]]
 name = "nirvana"
-version = "0.3.0-alpha"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -3845,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "nirvana-core"
-version = "0.3.0-alpha"
+version = "0.4.0"
 dependencies = [
  "apple-native-keyring-store",
  "chrono",
@@ -3875,7 +3875,7 @@ dependencies = [
 
 [[package]]
 name = "nirvana-entity"
-version = "0.3.0-alpha"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "sea-orm",
@@ -3884,7 +3884,7 @@ dependencies = [
 
 [[package]]
 name = "nirvana-migration"
-version = "0.3.0-alpha"
+version = "0.4.0"
 dependencies = [
  "sea-orm-migration",
  "tracing",

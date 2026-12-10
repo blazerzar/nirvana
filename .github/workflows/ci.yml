@@ -195,12 +195,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: jdx/mise-action@08ae2a091c038e1e05ec6f5115dc5c69d5a2a6b8 # v5.1.2
-        with:
-          install_args: git-cliff
-          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: nirvana-*
@@ -219,7 +214,8 @@ jobs:
           subject-path: dist/*
       - name: Release
         run: |
-          git cliff --unreleased --tag "$TAG" >"$RUNNER_TEMP/notes.md"
+          awk -v heading="## [$VERSION]" 'index($0, heading) == 1 { found = 1; next } found && /^## / { exit } found' CHANGELOG.md >"$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "CHANGELOG.md has no notes for $VERSION." >&2; exit 1; }
           prerelease=()
           [[ $VERSION == *-* ]] && prerelease=(--prerelease)
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Nirvana $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Open a PR that bumps the version, CI tags and releases it after the merge"
+#MISE description="Open a PR that bumps the version and updates CHANGELOG.md, CI tags and releases it after the merge"
 #USAGE arg "[version]" help="Version to release, e.g. 0.4.0 (default: computed from the commits since the last release)"
 set -euo pipefail
 
@@ -23,7 +23,7 @@ version=${version#v}
 
 notes=$(mktemp)
 trap 'rm -f "$notes"' EXIT
-git cliff --unreleased --tag "v$version" >"$notes"
+git cliff --unreleased --tag "v$version" --strip header >"$notes"
 echo "Releasing v$version (last release $last):"
 cat "$notes"
 
@@ -33,8 +33,9 @@ trap 'rm -f "$notes"; git switch --quiet --force main' EXIT
 sed -i.bak "s/^version = \".*\"/version = \"$version\"/" Cargo.toml
 rm Cargo.toml.bak
 cargo update --workspace --quiet
+git cliff --unreleased --tag "v$version" --prepend CHANGELOG.md
 git commit --quiet --all --message "chore(release): v$version"
 git push --quiet origin "HEAD:refs/heads/$branch"
 
 gh pr create --base main --head "$branch" --title "chore(release): v$version" --body-file "$notes"
-gh pr merge "$branch" --squash --auto
+echo "Add a summary to CHANGELOG.md on $branch if needed, then merge the PR."

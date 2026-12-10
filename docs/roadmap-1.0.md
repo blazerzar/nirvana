@@ -282,6 +282,8 @@ logged from the start.
 - [x] Release automatically: `mise run release` opens a PR that bumps the
       version (git-cliff from conventional commits), CI tags and releases
       after the merge (implementation guide §12.5).
+- [x] Keep a `CHANGELOG.md`, updated in the release PR and used for the GitHub
+      release notes (implementation guide §12.5).
 - [x] Attest release builds in CICD (release tags stay unsigned).
 - [ ] This is the first time we are having a full standalone result.
 

@@ -2,6 +2,17 @@
 
 All notable changes to Nirvana, starting with 0.4.0.
 
+## [0.4.1](https://github.com/blazerzar/nirvana/compare/v0.4.0...v0.4.1) - 2026-12-10
+
+### Added
+
+- *(gui)* Add software rendering ([`fb670bb`](https://github.com/blazerzar/nirvana/commit/fb670bb55c455eeafdfbcb83a67b4122c2054056))
+- *(gui)* Log the renderer when the GUI starts ([`d5cc58f`](https://github.com/blazerzar/nirvana/commit/d5cc58f07b791ffe83d4bc0f25c80942560f2bd4))
+
+### Fixed
+
+- *(gui)* Update theme on windows when switching to system theme, fixes [#49](https://github.com/blazerzar/nirvana/issues/49) ([#52](https://github.com/blazerzar/nirvana/pull/52), [`2452515`](https://github.com/blazerzar/nirvana/commit/24525151b0cfe22b2687bba476b41229fbc3b88f))
+
 ## [0.4.0](https://github.com/blazerzar/nirvana/compare/v0.3.0-alpha...v0.4.0) - 2026-12-04
 
 Nirvana now has a GUI application and a web interface with an API and a timesheet page. This release also adds profiles, storing secrets in the OS keychain, and new commands for settings, logs and config. The TUI has been removed.

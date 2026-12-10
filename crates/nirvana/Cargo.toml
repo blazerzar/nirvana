@@ -26,7 +26,7 @@ tracing-subscriber = "0.3.23"
 [dependencies.iced]
 version = "0.14.0"
 default-features = false
-features = ["advanced", "canvas", "svg", "wgpu", "tiny-skia", "tokio", "web-colors", "x11", "wayland"]
+features = ["advanced", "canvas", "svg", "sysinfo", "wgpu", "tiny-skia", "tokio", "web-colors", "x11", "wayland"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.5.2"

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use iced::advanced::widget::operation::focusable;
 use iced::advanced::widget::{self};
-use iced::{Element, Event, Subscription, Task, event, window};
+use iced::{Element, Event, Subscription, Task, event, system, window};
 use nirvana_core::{DesktopSettings, Nirvana, NirvanaError};
 use tracing::{error, info};
 
@@ -185,13 +185,14 @@ impl Gui {
             Message::Opened(id) => {
                 let rescale =
                     window::scale_factor(id).map(move |factor| Message::Rescaled(id, factor));
-                #[cfg(target_os = "macos")]
-                if self.windows.main() == Some(id) {
-                    return window::run(id, |_| reopen::register())
-                        .discard()
-                        .chain(rescale);
+                if self.windows.main() != Some(id) {
+                    return rescale;
                 }
-                return rescale;
+                #[cfg(target_os = "macos")]
+                let rescale = window::run(id, |_| reopen::register())
+                    .discard()
+                    .chain(rescale);
+                return Task::batch([rescale, log_started()]);
             }
             Message::Rescaled(id, factor) => {
                 if self.windows.main() == Some(id) {
@@ -685,6 +686,19 @@ fn rescaled(event: Event, _: event::Status, id: window::Id) -> Option<Message> {
         Event::Window(window::Event::Rescaled(factor)) => Some(Message::Rescaled(id, factor)),
         _ => None,
     }
+}
+
+/// Logs the start of the GUI with the renderer in use, which is known once a
+/// window is open.
+fn log_started() -> Task<Message> {
+    system::information().then(|system| {
+        info!(
+            renderer = %system.graphics_backend,
+            adapter = %system.graphics_adapter,
+            "GUI started"
+        );
+        Task::none()
+    })
 }
 
 fn windowed(id: window::Id) -> Task<window::Id> {

@@ -1,7 +1,8 @@
 use std::sync::Arc;
+use std::time::Duration;
 
 use chrono::Utc;
-use iced::{Subscription, Task, window};
+use iced::{Subscription, Task, time};
 use nirvana_core::{Nirvana, NirvanaError, Slot};
 use tracing::{error, info};
 
@@ -15,6 +16,7 @@ const RESUME_FAILED: &str = "couldn't resume tracking";
 const SWITCH_FAILED: &str = "couldn't switch back";
 const START_FAILED: &str = "couldn't start tracking";
 const RECENT_LIMIT: usize = 5;
+const TICK_INTERVAL: Duration = Duration::from_millis(33);
 const PULSE_PERIOD_MS: i64 = 2000;
 const PULSE_MIN_OPACITY: f32 = 0.35;
 
@@ -52,7 +54,7 @@ pub(in crate::gui) enum Message {
     /// Starts the recent ticket, or switches to it while tracking.
     Start(Recent),
     Loaded(Box<Loaded>),
-    Frame,
+    Tick,
     /// A tracking change finished, with the text of its success toast.
     Changed(Result<Option<String>, Failure>),
     Succeeded(String),
@@ -100,10 +102,10 @@ impl State {
         pulse_opacity(self.now_ms)
     }
 
-    /// Redraws on every frame while tracking, for the timer and the pulse.
+    /// Ticks while tracking, to redraw the timer and the pulse.
     pub(in crate::gui) fn subscription(&self) -> Subscription<Message> {
         match self.running {
-            Some(_) => window::frames().map(|_| Message::Frame),
+            Some(_) => time::every(TICK_INTERVAL).map(|_| Message::Tick),
             None => Subscription::none(),
         }
     }
@@ -208,7 +210,7 @@ impl State {
                 self.recent = recent;
                 self.now_ms = Utc::now().timestamp_millis();
             }
-            Message::Frame => self.now_ms = Utc::now().timestamp_millis(),
+            Message::Tick => self.now_ms = Utc::now().timestamp_millis(),
             Message::Changed(changed) => {
                 let reload = load(nirvana);
                 return match changed {

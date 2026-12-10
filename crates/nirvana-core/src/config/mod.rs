@@ -14,6 +14,7 @@
 //! A legacy format without `schema_version` is detected by its module.
 //! A file in an older format is backed up and rewritten on load.
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::fs;
@@ -32,6 +33,7 @@ pub(crate) const KEYS: &[&str] = &[
     "core.port",
     "gui.theme",
     "gui.server",
+    "gui.renderer",
     "idle.enabled",
     "idle.methods",
     "idle.threshold_secs",
@@ -108,6 +110,19 @@ impl Default for AppConfig {
 /// Used to build the log filter before [`AppConfig::load`] runs, so it does
 /// not migrate the file or report errors. `load` reports them.
 pub(crate) fn log_level(paths: &AppPaths) -> Option<LogLevel> {
+    startup_value(paths, "log", "level")
+}
+
+/// Returns `gui.renderer` from `config.toml`, or `None` in the same cases as
+/// [`log_level`].
+///
+/// Used to select the renderer before the GUI starts and [`AppConfig::load`]
+/// runs.
+pub(crate) fn renderer(paths: &AppPaths) -> Option<Renderer> {
+    startup_value(paths, "gui", "renderer")
+}
+
+fn startup_value<T: DeserializeOwned>(paths: &AppPaths, section: &str, name: &str) -> Option<T> {
     let table: toml::Table = std::fs::read_to_string(&paths.config_file)
         .ok()?
         .parse()
@@ -115,7 +130,7 @@ pub(crate) fn log_level(paths: &AppPaths) -> Option<LogLevel> {
     if table.get("schema_version")?.as_integer()? != CURRENT_SCHEMA_VERSION {
         return None;
     }
-    table.get("log")?.get("level")?.clone().try_into().ok()
+    table.get(section)?.get(name)?.clone().try_into().ok()
 }
 
 impl AppConfig {
@@ -271,6 +286,8 @@ pub(crate) struct GuiConfig {
     pub(crate) theme: Theme,
     #[serde(default = "default_server")]
     pub(crate) server: bool,
+    #[serde(default)]
+    pub(crate) renderer: Renderer,
 }
 
 impl Default for GuiConfig {
@@ -278,6 +295,7 @@ impl Default for GuiConfig {
         Self {
             theme: Theme::default(),
             server: default_server(),
+            renderer: Renderer::default(),
         }
     }
 }
@@ -293,6 +311,17 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+/// How the GUI is drawn.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Renderer {
+    /// On the GPU, or on the CPU when no GPU is available at startup.
+    #[default]
+    Auto,
+    /// On the CPU.
+    Software,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -397,6 +426,7 @@ port = 8080
 [gui]
 theme = "dark"
 server = false
+renderer = "software"
 
 [idle]
 enabled = false
@@ -420,6 +450,7 @@ level = "debug"
                 gui: GuiConfig {
                     theme: Theme::Dark,
                     server: false,
+                    renderer: Renderer::Software,
                 },
                 idle: IdleConfig {
                     enabled: false,
@@ -444,6 +475,7 @@ level = "debug"
             gui: GuiConfig {
                 theme: Theme::Dark,
                 server: false,
+                renderer: Renderer::Software,
             },
             idle: IdleConfig {
                 enabled: false,
@@ -507,6 +539,20 @@ level = "debug"
             fs::write(&paths.config_file, content).unwrap();
             assert_eq!(log_level(&paths), None, "{content}");
         }
+    }
+
+    #[test]
+    fn renderer_reads_renderer_from_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::in_dir(dir.path());
+        assert_eq!(renderer(&paths), None);
+
+        fs::write(
+            &paths.config_file,
+            "schema_version = 2\n\n[gui]\nrenderer = \"software\"",
+        )
+        .unwrap();
+        assert_eq!(renderer(&paths), Some(Renderer::Software));
     }
 
     #[test]

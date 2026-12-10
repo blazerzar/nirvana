@@ -11,10 +11,17 @@ mod state;
 mod views;
 mod windows;
 
+use std::env;
+
 use app::Gui;
 use iced::{Pixels, Settings};
+use nirvana_core::{Nirvana, Renderer};
+
+const BACKEND_ENV_VAR: &str = "ICED_BACKEND";
+const SOFTWARE_BACKEND: &str = "tiny-skia";
 
 pub(crate) fn run() -> anyhow::Result<()> {
+    select_renderer();
     iced::daemon(Gui::new, Gui::update, Gui::view)
         .subscription(Gui::subscription)
         .theme(Gui::theme)
@@ -33,4 +40,13 @@ pub(crate) fn run() -> anyhow::Result<()> {
         })
         .run()?;
     Ok(())
+}
+
+/// Applies `gui.renderer`, unless `ICED_BACKEND` is already set. Iced reads
+/// the backend only from this variable.
+fn select_renderer() {
+    if Nirvana::renderer() == Renderer::Software && env::var_os(BACKEND_ENV_VAR).is_none() {
+        // SAFETY: called on the main thread before any other thread is started.
+        unsafe { env::set_var(BACKEND_ENV_VAR, SOFTWARE_BACKEND) };
+    }
 }

@@ -3,10 +3,11 @@
 //! Keys are `section.key`, see [`KEYS`]. `core.profile` is changed by
 //! switching the active profile and cannot be unset.
 
-use crate::config::{self, AppConfig, ConfigError, IdleConfig, KEYS, Theme};
+use crate::config::{self, AppConfig, ConfigError, IdleConfig, KEYS, Renderer, Theme};
 use crate::domain::{ConfigEntry, DesktopSettings};
 use crate::errors::{DomainError, NirvanaError};
 use crate::logging;
+use crate::paths::AppPaths;
 use crate::service::Nirvana;
 
 const PROFILE_KEY: &str = "core.profile";
@@ -119,6 +120,17 @@ impl Nirvana {
             port: config.core.port,
             idle: config.idle.clone(),
         })
+    }
+
+    /// Returns `gui.renderer`, or its default if the config cannot be read.
+    ///
+    /// The GUI needs it before it starts, so it is read without opening
+    /// `Nirvana`.
+    pub fn renderer() -> Renderer {
+        AppPaths::resolve()
+            .ok()
+            .and_then(|paths| config::renderer(&paths))
+            .unwrap_or_default()
     }
 
     /// Returns `core.port`.
@@ -259,6 +271,7 @@ mod tests {
                 entry("core.port", None, Some("5167")),
                 entry("gui.theme", None, Some("system")),
                 entry("gui.server", None, Some("true")),
+                entry("gui.renderer", None, Some("auto")),
                 entry("idle.enabled", Some("false"), Some("true")),
                 entry("idle.methods", None, Some(r#"["lock", "sleep", "input"]"#)),
                 entry("idle.threshold_secs", None, Some("300")),
@@ -485,6 +498,7 @@ mod tests {
             ("core.port", "70000"),
             ("core.port", "x"),
             ("gui.theme", "blue"),
+            ("gui.renderer", "gpu"),
             ("idle.enabled", "yes"),
             ("idle.threshold_secs", "-1"),
             ("idle.methods", r#"["typing"]"#),

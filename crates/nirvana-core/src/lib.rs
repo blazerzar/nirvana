@@ -13,7 +13,7 @@ mod secrets;
 mod service;
 mod storage;
 
-pub use config::{IdleConfig, IdleMethod, Theme};
+pub use config::{IdleConfig, IdleMethod, Renderer, Theme};
 pub use domain::*;
 pub use errors::{DomainError, NirvanaError};
 pub use integration::IntegrationError;

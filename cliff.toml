@@ -17,12 +17,21 @@ body = """
 ### {{ group | striptags | trim }}
 {% for commit in commits %}
 - {% if commit.scope %}*({{ commit.scope }})* {% endif %}\
-{% if commit.links %}\
-{% set pr = commit.links | first %}\
-{{ commit.message | trim_end_matches(pat=" (" ~ pr.text ~ ")") | upper_first }} ([{{ pr.text }}]({{ pr.href }}), \
+{% set links = commit.links | unique(attribute="href") %}\
+{% if links %}\
+{% set link = links | first %}\
+{{ commit.message | trim_end_matches(pat=" (" ~ link.text ~ ")") | upper_first }}\
 {% else %}\
-{{ commit.message | upper_first }} (\
+{{ commit.message | upper_first }}\
 {% endif %}\
+{% for link in links %}\
+{% if link.href is containing("/issues/") %}\
+, {% if group is ending_with("Fixed") %}fixes{% else %}closes{% endif %} [{{ link.text }}]({{ link.href }})\
+{% endif %}\
+{% endfor %} (\
+{% for link in links %}\
+{% if link.href is containing("/pull/") %}[{{ link.text }}]({{ link.href }}), {% endif %}\
+{% endfor %}\
 [`{{ commit.id | truncate(length=7, end="") }}`](https://github.com/blazerzar/nirvana/commit/{{ commit.id }}))
 {%- endfor %}
 {% endfor %}
@@ -38,6 +47,7 @@ tag_pattern = "^v"
 sort_commits = "oldest"
 link_parsers = [
   { pattern = "^.+ \\(#(\\d+)\\)(\\n|$)", text = "#$1", href = "https://github.com/blazerzar/nirvana/pull/$1" },
+  { pattern = "(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? #(\\d+)", text = "#$1", href = "https://github.com/blazerzar/nirvana/issues/$1" },
 ]
 commit_parsers = [
   { message = "^chore\\(release\\)", skip = true },

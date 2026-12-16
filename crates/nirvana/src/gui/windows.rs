@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use iced::{Size, Task, window};
 
 use super::state::info::Info;
+use super::views;
 
 const ICON: &[u8] = include_bytes!("../../../../packaging/icons/nirvana.ico");
 #[cfg(windows)]
@@ -46,6 +47,7 @@ impl Windows {
     pub(super) fn open(&mut self, kind: Window, size: Size, visible: bool) -> Task<window::Id> {
         let (id, open) = window::open(window::Settings {
             size,
+            min_size: matches!(kind, Window::Main).then_some(views::MAIN_WINDOW_MIN_SIZE),
             visible,
             icon: icon(),
             exit_on_close_request: !matches!(kind, Window::Main),

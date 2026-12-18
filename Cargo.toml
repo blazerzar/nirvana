@@ -12,6 +12,9 @@ version = "0.4.1"
 edition = "2024"
 license = "GPL-3.0"
 
+[patch.crates-io]
+iced_winit = { path = "vendor/iced_winit" }
+
 [profile.dev]
 incremental = true
 

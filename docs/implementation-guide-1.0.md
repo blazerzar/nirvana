@@ -32,8 +32,8 @@ One `nirvana` binary:
   settings and first-run setup.
 - No TUI in 1.0.
 
-Later (stage 3): **Nirvana Portal**, a standalone multi-user server for storing
-worklogs.
+Later: **Karma** (stage 3), a standalone multi-user server for storing slots
+(§8), then the **GUI rewrite** (stage 4) away from Iced.
 
 ## 3. Decisions
 
@@ -47,7 +47,7 @@ worklogs.
 | 6 | **No rounding anywhere.** Jira rejects worklogs under 60 s, so a sub-minute entry **fails that entry with a visible error** and stays unpublished. | Design product rule: never silently alter time. |
 | 7 | Git hooks with **hk** (+ mise). **Mise tasks** replace the justfile. **dprint** (TOML, YAML, JSON) replaces Tombi and sql-formatter, so Node is no longer needed. Tool versions are pinned in `mise.toml`. | Cross-platform, one tool manager, one formatter. |
 | 8 | **Idle detection** is restored from `main` (`crates/nirvana-gui/src-tauri/src/idle/{mod,macos,windows}.rs`) when the Iced app needs it. **Tray and menu-bar code is rewritten** for Iced. The GUI crate can be deleted without porting anything first. | |
-| 9 | **Portal stack: Leptos vs Phoenix, decided at the Stage 2 review** (see §8). Until then the Portal contract stays language-neutral. | |
+| 9 | **Karma stack: Elixir Phoenix with Ecto and Postgres** (see §8). Karma is an egress only integration in Nirvana: slots are only published to it. Karma sends no emails. | Maintainer's choice. Replaces the Leptos vs Phoenix analysis of the former Portal. |
 | 10 | Local web: **server-rendered Leptos + Alpine.js + axum REST API in the `nirvana` binary.** No WebAssembly. The server renders HTML with Leptos `view!` components and `.to_html()`, using only the `ssr` feature, with no hydration and no `leptos_axum`. Alpine.js handles state in the browser. It is vendored at a pinned version and calls the API with `fetch`. The API is an axum REST API under `/api` with plain JSON bodies, not the JSON:API spec. It is the only way into nirvana: the web page uses it, and browser extensions can later. Errors are the HTTP status plus `{ "error": "<message>" }`. The server lives in the `nirvana` binary, in `src/web/`, and core stays free of HTTP. It runs inside the GUI when `gui.server` is on, and headless with `nirvana serve`, both on port `core.port` (default 5167). Security: it binds only to `127.0.0.1` and checks `Host` on every request. It accepts only `127.0.0.1:<port>` as `Host`, not `localhost`, so the web has a single origin. An `/api` request needs the web key (#36). A mutating request needs `Content-Type: application/json`, and its `Origin`, when present, must be `http://127.0.0.1:<port>`. Responses come only from response types (DTOs), so tokens are never returned. The first pages are an empty home page, then `/setup`. | |
 | 11 | **Migration tests are mandatory**: 0.3.0-alpha DB and config fixtures are checked in, never edited, and run in CI (§5). | Guarantees the compatibility promise. |
 | 12 | **Linear history only, no merge commits.** Feature PRs are squash-merged into `main`. Code review is done by agents on the PR (§12). | |
@@ -66,7 +66,7 @@ worklogs.
 | 25 | **`ticket load <KEY> [--connection <name>]`** fetches the ticket from all connections that support ingress (currently all of them, Jira and Linear), queried concurrently, and stores it. If more than one connection finds the ticket, it fails with an ambiguity error. `--connection` limits the lookup to one connection. Connections that fail (unreadable token, auth, network) are skipped when exactly one connection finds the ticket. When none finds it, the first failure is returned, or "ticket not found" if every connection answered that it does not exist. Loading a stored ticket updates its title and `synced_at`. | `--connection` is needed to load a ticket whose key exists in more than one connection. |
 | 26 | **`ticket sync <KEY> [--connection <name>]`** syncs one stored ticket, found by key like `ticket delete` finds it, from the ticket's own connection. It updates only `title` and `synced_at`, by ticket id, so a key returned by the backend never adds a row. It fails when no ticket or more than one ticket matches, or the ticket has no connection. | Unlike `ticket load`, it never queries other connections and never inserts a ticket. |
 | 27 | **Tracking commands.** `start <KEY>` stops the running slot and starts the new one in one transaction. `switch` (no argument) switches to the previous ticket while tracking. `resume` (no argument) starts the previous ticket while stopped. `start --connection <name>` limits loading a ticket that is not stored to one connection and selects among stored tickets with the same key. Offline mode is not supported: starting on a ticket that cannot be loaded fails. `edit` takes a slot ID or a time (`--at`), like `delete`. `edit --stop ""` reopens a slot, checked against the one running slot rule and overlaps. `edit --start` and `edit --stop` times without a date keep the slot's start and stop dates (a running slot's stop takes the start date). `edit --duration` sets the stop from `--start`, or from the slot's current start. `edit --connection` requires `--ticket`. `delete` asks for confirmation and takes a slot ID (from `list --show-ids`) or a time (`--at`), which deletes the slot active at that time. `add <KEY>` adds a stopped slot with the ticket resolved like in `start`. It must not overlap any slot, including the running one. Tracking commands only move a ticket's `last_worked_at` forward. In `add`, a `--stop` time without a date is on the start date. | |
-| 28 | **Publishing.** A slot is published to its ticket's connection when that connection has `publish` enabled: Jira as worklogs, Linear as comments. Every connection kind has `publish` and `squash` settings, so publishing can be turned off (e.g. clients that switch to local storage). Linear defaults to both off. No markers and no remote IDs are stored, so Jira and Linear publishing is not idempotent. Only the Portal is (upserts by slot uuid). `publish` sends only unpublished slots, and failed ones are retried explicitly, with `--retry` or from the desktop publish modal. A failed slot stores a short error: `couldn't reach <host>` (DNS, refused, unreachable), `<host> timed out`, `lost the connection to <host>`, `couldn't read the response of <host>` and `the token was rejected (<reason>)`. A Jira error body is cut to its messages. Other errors store their whole chain. The integration logs the full error of each failed request at debug, a publish logs one warn with the number of failed slots, and an error when a result cannot be stored. Frontends log only the publish itself at info. A Linear comment reads `Logged <duration>, started <date time offset>.`. A squashed worklog or comment starts at the earliest slot start of the day it groups and lasts the summed duration. A slot belongs to the day it started on. A publish reads and claims its slots in one immediate transaction, so a slot edited or deleted meanwhile is not sent stale and does not fail the publish. It claims them by inserting pending entries (on conflict do nothing) or resetting failed and stuck ones to pending on retry, and sends only the claimed ones. Each claim records `claimed_at`. A pending entry claimed more than 60 s ago is stuck (left by an interrupted publish). A slot with a pending entry cannot be edited, and cannot be deleted unless the entry is stuck, and a slot with any entry cannot change its ticket. Worklogs under 60 s fail a local check for Jira. `publish` selects slots started in the range, like `list`, today by default, all with `--all`. | A retry to Jira or Linear can post a duplicate, so it is never done implicitly. |
+| 28 | **Publishing.** A slot is published to its ticket's connection when that connection has `publish` enabled: Jira as worklogs, Linear as comments. Every connection kind has `publish` and `squash` settings, so publishing can be turned off (e.g. clients that switch to local storage). Linear defaults to both off. No markers and no remote IDs are stored, so Jira and Linear publishing is not idempotent. Only Karma is (idempotent by slot uuid). `publish` sends only unpublished slots, and failed ones are retried explicitly, with `--retry` or from the desktop publish modal. A failed slot stores a short error: `couldn't reach <host>` (DNS, refused, unreachable), `<host> timed out`, `lost the connection to <host>`, `couldn't read the response of <host>` and `the token was rejected (<reason>)`. A Jira error body is cut to its messages. Other errors store their whole chain. The integration logs the full error of each failed request at debug, a publish logs one warn with the number of failed slots, and an error when a result cannot be stored. Frontends log only the publish itself at info. A Linear comment reads `Logged <duration>, started <date time offset>.`. A squashed worklog or comment starts at the earliest slot start of the day it groups and lasts the summed duration. A slot belongs to the day it started on. A publish reads and claims its slots in one immediate transaction, so a slot edited or deleted meanwhile is not sent stale and does not fail the publish. It claims them by inserting pending entries (on conflict do nothing) or resetting failed and stuck ones to pending on retry, and sends only the claimed ones. Each claim records `claimed_at`. A pending entry claimed more than 60 s ago is stuck (left by an interrupted publish). A slot with a pending entry cannot be edited, and cannot be deleted unless the entry is stuck, and a slot with any entry cannot change its ticket. Worklogs under 60 s fail a local check for Jira. `publish` selects slots started in the range, like `list`, today by default, all with `--all`. | A retry to Jira or Linear can post a duplicate, so it is never done implicitly. |
 | 29 | **Testing against Jira and Linear.** E2E tests (`crates/nirvana/tests/e2e`, `#[ignore]`) run the built release binary, given in `NIRVANA_E2E_BIN` and driven with `assert_cmd`, against the real Jira Cloud and Linear APIs covering every command, in one file per command group: `profile.rs` (create, list, switch, rename, delete), `connection.rs` (add, list, test, edit, delete), `credential.rs` (list, `env` credentials rejected by update and move), `ticket.rs` (load, list with filters and sorting, sync of renamed issues, delete), `tracking.rs` (start, stop, resume, switch, add, edit, delete, list, show, `--connection`), `publish.rs` (ranges, `--target`, squash per ticket and day), `settings.rs` (publish settings per connection), `config.rs`, `logs.rs`, `info.rs` and `serve.rs` (web and API, printing and rotating the web key). Most tests start from a profile with a Jira and a Linear connection. Each run creates its own `[e2e]` issues on every platform, so tests and CI platforms never share an issue. The tokens, the Jira project and the Linear team and workspace come from the Infisical `/e2e` folder, through `infisical run` locally (`mise run test-e2e`) and the Infisical action with GitHub OIDC in the `e2e` CI job, which runs on every platform with the release binary downloaded from the `build` job, and reach nirvana through the `env` secret store. Integration tests mock them with wiremock. Service tests mock them through the test service, which points the connection host to its wiremock server. Both share the request mocks of `nirvana_core::mock` (feature `test-support`). A host starting with `http://` is reached over HTTP, other hosts over HTTPS. The Linear API URL is built from the host: `linear.app` becomes `api.linear.app`, other domains are kept, and the path is `/graphql`. | Core integrations take the API URL directly, so mocks need no host or environment override in the CLI. Service tests use the same host rules as production instead of a test-only override. |
 | 30 | **Blocking calls.** Core reads and writes `config.toml`, creates the DB and backup directories and checks whether the DB exists with `tokio::fs`. `config::log_level`, `config::renderer` and the log file layer stay on `std::fs`, and log events are written synchronously. `dialoguer` prompts block the CLI runtime. | Core is the API for the GUI and webserver, which run concurrent tasks. The log file layer is built by a sync function once at startup, before any async work, and log events are small appends. The CLI runs a `current_thread` runtime with no other tasks, and it prompts only between core calls, never inside a transaction. |
 | 31 | **One binary for CLI and GUI.** `nirvana` without arguments opens the Iced window, any argument runs the CLI. `main` is sync: the GUI runs on the main thread with Iced's own tokio executor, the CLI runs on a `current_thread` tokio runtime built in `main`. Iced uses the renderer set by `gui.renderer` (#40). | Iced must own the main thread (winit on macOS) and cannot be started inside a tokio runtime. |
@@ -79,6 +79,18 @@ worklogs.
 | 38 | **Packaging.** The app is named Nirvana (`Nirvana.app`, install folder, Start menu, Dock) and the binary `nirvana`. macOS bundle identifier `io.github.blazerzar.nirvana`, Windows publisher Blaž Erzar. `mise run package` builds one installer per architecture into `target/package` (`Nirvana-<version>-macos-<arch>.dmg`, `Nirvana-<version>-windows-<arch>-setup.exe`). The macOS app is ad-hoc signed until Stage 2 (Developer ID signing and notarization). | Maintainer's choice. |
 | 39 | **Releases.** `mise run release [version]` opens a PR that only bumps the workspace version and prepends the release to `CHANGELOG.md`. The version is computed with git-cliff from the conventional commits since the last `v*` tag unless given. After the merge, CI on `main` sees a version without a tag and creates the GitHub release, and with it the tag, with the installers, Linux binaries, `SHA256SUMS`, build provenance attestations and notes from its section in `CHANGELOG.md`: an optional summary written by hand in the release PR, followed by the list generated by git-cliff (breaking changes, added from `feat` and fixed from `fix` and `perf`, each with PR and commit links and the issues closed by a keyword such as `Fixes #49` in the commit message). The released files are the ones the e2e tests ran on. `CHANGELOG.md` starts at 0.4.0. | No release-plz and no GitHub App: a PR opened by the maintainer runs CI, and the release and its tag are created in the same run, so no other workflow needs to be triggered. No signed tags: a key in CI proves no more than the tag ruleset and immutable releases, and the attestations tie the files to the workflow and commit. |
 | 40 | **Renderer.** `[gui] renderer` in `config.toml` is `auto` (default) or `software`. `auto` draws on the GPU (wgpu) and falls back to the CPU (tiny-skia) only when no GPU is available at startup. `software` always draws on the CPU. It is read before Iced starts and passed in `ICED_BACKEND`, which takes precedence when already set, so a change applies at the next start. The GUI logs the renderer in use at `info` when it starts. | Iced 0.14 does not recreate a GPU device lost while running, which can freeze the GUI (issue #56). Iced has no setting for the backend other than the variable. |
+| 41 | **GUI rewrite with Rune** (stage 4): the Rust GPU-rendered UI framework OpenCode's desktop app uses, replacing Iced. | Iced is not stable enough. |
+| 42 | **Karma lives in this repository**, in the `karma/` directory at the root next to `crates/`, sharing mise, hk and CI (§8). | Maintainer's choice. |
+| 43 | **Karma API tokens are random opaque tokens stored as a SHA-256 hash**, like GitHub tokens (§8). | A DB leak exposes nothing usable, and the token fits the existing `credentials` and keyring storage. |
+| 44 | **Karma managers oversee direct reports.** Each user can be set to report to a manager, and a manager sees the list of their employees and their slots (§8). | Maintainer's choice. |
+| 45 | **Entra ID settings are editable in the Karma admin console** (§8). | Maintainer's choice. |
+| 46 | **Fixing a slot published to Karma**: the user deletes it in Karma and in Nirvana, then adds a new slot and publishes it. This is not a usual flow. | Slots cannot be edited in Karma, and Nirvana needs no remote delete. |
+| 47 | **Tagged days** (vacation, sick) stay in scope with low priority. They only change Karma and its web, nothing in Nirvana. | |
+| 48 | **Karma months follow the slot's local offset.** Nirvana sends start and stop with the computer's offset at publish time. Karma stores the UTC instant, the offset and the start's `local_date`, and months, freezing and reports use `local_date` (§8). | Users may be in different time zones, and Karma then agrees with the day Nirvana shows. |
+| 49 | **Karma tickets are shared between users**, unique on `(source_host, ticket_key)`, with the source kind, title and URL updated on every publish, and slots referencing them. Connection names do not matter. | A manager can see the total time all their reportees spent on one ticket, and the same key on different instances stays apart. |
+| 50 | **Karma ticket report first**: time spent on a ticket by a group of employees (all reportees of a manager, a single one or a subset). Reports are probably HTML or PDF, maybe CSV. The rest of the report structure is decided later. | The most important report for managers. |
+| 51 | **Admin password backup under SSO needs an IP allowlist.** When Entra ID is enabled and password login is kept for the admin, an IP allowlist (IPs or ranges the admin console is reachable from) is required. It is set outside the DB: an environment variable or a file in the Karma config directory. | Keeps a way into the admin console when Entra ID fails, without exposing password login to everyone. |
+| 52 | **No Karma publishing for tickets without a host.** A ticket whose connection was deleted (`connection_id` NULL) is not published to Karma. | A deleted connection is no longer active. Deleted connections may need more work in Nirvana too. |
 
 ## 4. Current codebase (0.3.0-alpha) - what exists
 
@@ -110,8 +122,7 @@ worklogs.
 ```
 profiles(id, name unique, created_at, updated_at)
 profile_settings(profile_id, week_start, clock_24h, workday_start, workday_end,
-                 expected_minutes_per_day, show_weekends,
-                 portal_enabled, portal_url)
+                 expected_minutes_per_day, show_weekends)
 connections(id, profile_id, name, kind {jira-cloud, jira-dc, linear}, host,
             identity NULL, created_at, updated_at)
             -- identity: the Jira Cloud email, NULL for jira-dc
@@ -143,7 +154,7 @@ publish_entries(slot_id, connection_id, published_at NULL, error NULL,
             -- and older than 60 s
             -- deleting a slot cascades, deleting a connection deletes its
             -- entries in core (decision 22)
-            -- the Portal will probably be a connection
+            -- a Karma connection is one more target
 ```
 
 - The machine config (`config.toml`) keeps machine-only state: active profile,
@@ -498,8 +509,8 @@ done, `↵` confirm. Global: ⌃⌥S start/switch, ⌃⌥X stop, ⌃⌥O open we
 ## 7. Analysis: slot publish state
 
 **Model.** A slot is published per *target*. A target is the slot's ticket
-connection when it has `publish = true`, plus the Portal when enabled. The
-slot's state is **derived** from `publish_entries`, never stored:
+connection when it has `publish = true`, plus every Karma connection with
+`publish = true`. The slot's state is **derived** from `publish_entries`, never stored:
 
 | Entries of the slot | State |
 |---|---|
@@ -507,7 +518,7 @@ slot's state is **derived** from `publish_entries`, never stored:
 | at least one pending, claimed in the last 60 s | **pending** |
 | no ok entry, at least one failed or stuck | **failed** |
 | every entry ok | **published** |
-| some ok, some failed or stuck | **partial** (Portal stage) |
+| some ok, some failed or stuck | **partial** (Karma stage) |
 
 - A pending entry (both NULL) is being published. Once it is stuck
   (claimed more than 60 s ago, e.g. after an interrupted publish) it counts
@@ -527,13 +538,13 @@ slot's state is **derived** from `publish_entries`, never stored:
 - Turning `publish` off later keeps published slots published and
   read-only.
 - Partial needs more than one target per slot, so it is added with the
-  Portal. Until then a slot has one target, its ticket's connection, and
-  the state is unpublished, failed or published.
+  Karma connection kind. Until then a slot has one target, its ticket's
+  connection, and the state is unpublished, failed or published.
 
 When a publish starts, the in-scope targets are snapshotted as `pending`
-entries. Turning on a new target later (e.g. the Portal) therefore doesn't
+entries. Turning on a new target later (e.g. a Karma connection) therefore doesn't
 mark the whole history partial. Backfilling old logs to a new target is a
-separate, explicit action ("send history to nirvana server").
+separate, explicit action ("send history to Karma").
 
 **Showing it (existing tokens only):**
 
@@ -558,55 +569,131 @@ CLI: `nirvana publish [--target <name>] [--retry]`.
 
 - Jira and Linear: no markers and no remote IDs are stored, so a retry after
   a timeout or unknown result can post a duplicate. Retries stay manual.
-- Portal: send raw slots keyed by `slots.uuid`, and the Portal upserts on it.
-  Retries, and even later edits, are safe. Optionally, the desktop retries
-  Portal-only failures in the background once the health check recovers.
+- Karma: send raw slots keyed by `slots.uuid`, and Karma is idempotent on it.
+  Retries are safe. Optionally, the desktop retries
+  Karma-only failures in the background once the health check recovers.
 - Squash + retry: rebuild the entry from that ticket and day's slots that
   have no ok entry for that target. Slots added to an already-published day
   create a new worklog or comment. Never merge them into an existing one.
 
-## 8. Analysis: Portal stack (Leptos vs Phoenix)
+## 8. Karma
 
-Portal needs: multi-user auth (password + Microsoft SSO/OIDC), admin CRUD
-(users, their logs), tagged days (vacation, sick), reports (CSV/XLSX), monthly
-email templates, Postgres, a container. It also stores Linear worklogs.
+Karma is a standalone multi-user server for storing slots, built with Elixir
+Phoenix, Ecto and Postgres (decision 9). In Nirvana it is an egress only
+integration next to Jira and Linear: slots are only published to it. It is
+deployed as a container.
 
-**Leptos (Rust)**
-- For: the local web is already Leptos, so tokens and DTO types are reused.
-  Leptos components would only be reused as server-side templates (a shared `nirvana-portal-api` crate used by the desktop
-  publisher). One language for a one-person team. A single static binary
-  makes a tiny container. The libraries exist: axum-login, openidconnect,
-  lettre, rust_xlsxwriter, SeaORM on Postgres, plus tokio-cron or apalis for
+**Requirements.**
+
+- No emails. Links with one-time tokens are written to the container logs or
+  handed out by the admin.
+- Bootstrap: when the admin deploys Karma, the logs contain a link with a
+  token that creates the admin account.
+- Admin password reset: reset password writes a link with a token to the
+  logs.
+- Every other account is created by the admin in the admin console. When a
+  user forgets their password, the admin resets it and sends them a link to
+  set a new one.
+- Admin console: list users, add and delete users, change roles, and bulk add
+  users from a CSV pasted into a text area (columns like username, role).
+- Login: password, Entra ID (Microsoft SSO) or both, switched by the admin. An
+  Entra ID login is linked to the account the admin created.
+- API tokens: a logged-in user creates a token, used by Nirvana to publish.
+- Main page: a user without a special role sees their published slots by
+  month and can mark a month as finished. A finished month is frozen, and only
+  the admin can unfreeze it. The admin sees which users finished which months.
+- Slots cannot be edited. A slot is fixed by deleting it and publishing a new
+  one.
+- Manager role: sees the slots of the employees they oversee and exports
+  reports.
+- API: publish slots (public API), and for the web page login, deleting slots
+  and reports.
+
+**Proposed design (not decided yet, see §9).**
+
+- API: JSON REST under `/api/v1` with an OpenAPI spec (`open_api_spex`),
+  not GraphQL. The public API is one resource (slots) and a token check, so
+  Absinthe adds a schema layer and a second error model for no gain.
+- Web: LiveView calling the same contexts as the API controllers
+  (`Accounts`, `Timesheets`, `Reports`, `Settings`), so both entry points
+  share one implementation.
+- Password login from `mix phx.gen.auth` with the email flows (magic link,
+  confirmation) removed. One-time tokens (bootstrap, reset, invite) are stored
+  hashed in `users_tokens` and expire. The reset button is rate limited and
+  does not reveal whether the account exists.
+- Bulk add: parse with NimbleCSV, validate every row, insert in one
+  `Ecto.Multi`. Any invalid row fails the whole import with per-row errors.
+  The result lists the invite links.
+- Entra ID: OIDC through `assent`, with a tenant-specific authority (not
+  `/common`) and a `tid` check. Users are never created on login. The first
+  login matches the pre-created user by UPN (`preferred_username`) within the
+  tenant and stores the immutable `oid`. Later logins match only on `oid`.
+  The tenant, client ID and client secret are set in the admin console
+  (decision 45), with the client secret encrypted at rest.
+- Managers (decision 44): a nullable `users.manager_id`.
+- IP allowlist (decision 51): behind a reverse proxy the client IP comes
+  from `X-Forwarded-For`, trusted only from the proxy's address.
+- Tickets (decision 49): `tickets(id, source_kind, source_host, ticket_key,
+  title, url)`, unique on `(source_host, ticket_key)`, shared by all users.
+  Nirvana already stores hosts normalized (`normalize_host`), so the same
+  site has one spelling. A Jira issue moved to another project gets a new
+  key and becomes a second ticket. That is left to the user, who can change
+  the key.
+- API tokens (decision 43): random opaque tokens (`karma_<random>`),
+  stored as SHA-256, shown once, with a name, `last_used_at`, optional
+  expiry, revocation and a publish scope.
+- Publish: `POST /api/v1/slots` with a batch, keyed by `(user_id, uuid)`. A
+  new uuid is inserted, the same uuid with the same data is ok (retries are
+  safe), the same uuid with different data is a conflict, and a slot in a
+  finished month is rejected. The error is stored in the Nirvana publish
+  entry. Running slots are never sent. A slot carries its uuid, start (RFC
+  3339 with offset), stop, ticket key, title and URL, and the kind and host
+  of its source connection.
+- Month closures: `month_closures(user_id, month, closed_at, reopened_at,
+  reopened_by)`.
+- Month boundary (decision 48): Nirvana stores `started_at` as a UTC instant
+  and finds the local day with the computer's time zone (as squashing does).
+  At publish it sends start and stop with that offset (DST included), e.g.
+  `2026-02-01T00:30:00+01:00`, with no Nirvana schema change. Karma stores
+  the UTC instant, the offset and `local_date`, indexed by
+  `(user_id, local_date)`.
+  - A slot belongs to the day and month it started on, so a slot from
+    31 January 23:00 to 1 February 01:00 counts in January.
+  - Publishing or deleting a slot whose `local_date` is in a frozen month is
+    rejected.
+  - Times are shown in the slot's own offset, not the viewer's time zone.
+  - A retry compares the UTC instants and the ticket, not the offset, so a
+    retry from another time zone does not conflict.
+  - Karma checks the offset is within ±14 h and stop is after start.
+  - The offset is where the computer is at publish time, not where the work
+    was done, so publishing later from another time zone can move slots near
+    midnight by a day. If that matters, Nirvana can store the offset when a
+    slot starts (new column and migration).
+  - Company-wide reports mix local days of users in different time zones.
+- Container: `mix phx.gen.release --docker`, configured by environment
+  (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, Entra ID settings).
+
+**Nirvana side.** The `karma` connection kind has a host and an API token. It
+never loads, syncs or owns tickets, so ticket resolution skips it. Testing it
+calls an authenticated endpoint (e.g. `GET /api/v1/me`). It has a `publish`
+setting and no `squash`, since Karma stores raw slots. A slot is published to
+its ticket's connection and to every Karma connection of its profile with
+`publish` enabled, which brings in the partial state (§7).
+
+**CI.** CI runs every job on every commit. With Karma in the repo, Rust jobs
+run only on Rust changes and Karma has its own jobs. Proposed:
+
+- Split by component, not by build, lint and test: `needs:` only works inside
+  one workflow, and tests need the build. `rust.yml` and `karma.yml` become
+  reusable workflows (`workflow_call`) with their own lint, build and test
   jobs.
-- Against: auth, admin, email and job plumbing is hand-written. Leptos has had
-  breaking minor releases. Long compile times.
-
-**Phoenix (Elixir)**
-- For: DB-heavy CRUD + jobs is its sweet spot. Ecto handles schemas,
-  migrations and reporting queries. `mix phx.gen.auth` gives password auth
-  immediately; Microsoft SSO comes via `assent`/`ueberauth` (OIDC). LiveView
-  builds admin screens and live dashboards with almost no JS. **Oban** handles
-  scheduled monthly emails, report generation and retries, and Swoosh sends
-  email. `mix release` gives a small container, and BEAM supervision gives
-  resilience. Admin scaffolding: `phx.gen.live`, Backpex.
-- Against: a second language, runtime and CI toolchain. No shared Rust types,
-  so the contract must be language-neutral. The design system gets rebuilt in
-  HEEx/Tailwind. No reuse of Leptos components.
-
-**Rails**: the most admin gems (Devise/OmniAuth/ActiveAdmin), but it loses to
-Phoenix on real-time views, jobs (Oban vs Sidekiq + Redis) and image size.
-It's a distant third.
-
-**Recommendation:** decide between Leptos and Phoenix at the Stage 2 review.
-If the local web went well in Leptos and the Portal stays small (store
-worklogs, simple admin, CSV), use Leptos. If admin, reporting and scheduled
-email become the bulk of the work, use Phoenix. Either way, keep both
-possible now:
-
-- Define the Portal API as a language-neutral contract: an OpenAPI spec
-  generated from Rust DTOs (e.g. `utoipa`), with idempotent upserts keyed by
-  slot uuid.
-- Have the design-token source also emit plain CSS variables.
+- `ci.yml` stays the single entry point. A `changes` job decides from the
+  changed paths which component workflows to call, repo-wide checks
+  (dprint, editorconfig, jactionlint, shellcheck) always run, and `ci-ok`
+  passes when the called workflows pass and the rest were skipped by the
+  filter. Workflow-level `paths:` filters are not used, because a skipped
+  required check stays pending and blocks the merge.
+- Release stays in `ci.yml`, on push to `main`.
 
 ## 9. Open questions
 
@@ -617,14 +704,19 @@ possible now:
    `nirvana serve` (§3 #10). How does the desktop detect profile creation
    done in web (shared process, or DB change notification)?
 3. Notes: export them before dropping the column?
-4. Linux packaging format (AppImage / deb / Flatpak) and Linux tray support in
-   Iced.
+4. Linux packaging format (AppImage / deb / Flatpak) and Linux tray support
+   (AppIndicator / StatusNotifierItem, not shown on GNOME without an
+   extension). Global shortcuts on Wayland need the XDG GlobalShortcuts
+   portal.
 5. Logging to the terminal when running with `cargo run` (dev mode): stdout
    or stderr, and should it replace or add to the log file?
 6. Release boundary: the first standalone release (Stage 1 CICD) freezes the
    DB and config schema it ships. Later changes then need migrations and
    fixtures from that release too. Until then, 1.0 migrations can still be
    edited.
+7. Deleted connections in Nirvana (decision 52), for later: a few current
+   behaviors around them are odd, e.g. how their slots show up when
+   publishing to Karma.
 
 ## 10. Security notes
 
@@ -672,8 +764,9 @@ possible now:
     **Stage 1 review**.
 12. **Design tokens**, then the **local API server**, then the **Iced
     desktop**, then the **Leptos web**, then **CICD** (signed bundles). Then
-    the **Stage 2 review** (decides the Portal stack).
-13. **Portal**.
+    the **Stage 2 review**.
+13. **Karma** (stage 3), starting with the CI split.
+14. **GUI rewrite** (stage 4).
 
 ## 12. Git and GitHub workflow
 

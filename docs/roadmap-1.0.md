@@ -78,7 +78,7 @@ logged from the start.
       (`jira_settings` with publish and squash), replacing global
       publish_squashed_worklogs. Credentials table and secret_store stay
       (plaintext support).
-- [x] Add uuid to slots (needed for idempotent publishing to portal).
+- [x] Add uuid to slots (needed for idempotent publishing to Karma).
 - [x] Check entity attributes match the schema: ids use
       `auto_increment = false` on rowid primary keys.
 - [x] Check the duplicate connection name inside the insert transaction,
@@ -366,9 +366,6 @@ thorough review to make sure we are not bringing any problems into the next stag
       hover.
 - [ ] Minimum size for the main window, so the listing pane (at least 400px)
       always fits.
-- [ ] Menu bar support (macOS).
-- [ ] Tray menu support (Windows).
-- [ ] Global shortcuts, launch at login, close to menu bar.
 - [x] Idle detection while tracking on macOS and Windows (take from main),
       shown as an empty idle modal.
 - [x] Idle modal content (v6 design).
@@ -429,26 +426,74 @@ thorough review to make sure we are not bringing any problems into the next stag
 
 This will be the second milestone: finished GUI and web page. We will do a
 thorough review to make sure we are not bringing any problems into the next
-stage. We also decide the Portal stack here (Leptos or Phoenix).
+stage.
 
-## Nirvana Portal
+## Stage 3: Karma
 
-We start building a standalone application for storing worklogs. This will be
-a big project that will tie everything together:
+Karma is a standalone multi-user server for storing slots, built with Elixir
+Phoenix, Ecto and Postgres (implementation guide §8). In Nirvana it is an
+egress only integration next to Jira and Linear: slots are only published to
+it. Karma sends no emails, links with one-time tokens are written to the
+container logs or handed out by the admin instead.
 
-- [ ] Possible to store Linear worklogs.
+### CI
+
+- [ ] Run the Rust jobs only when Rust code changes, keeping `ci-ok` as the
+      single required check (implementation guide §8).
+- [ ] Split CI into one reusable workflow per component (Rust, Karma), called
+      from `ci.yml`.
+- [ ] Add Karma jobs: format, lint, test, container build.
+
+### Karma server
+
+- [ ] Create the Phoenix project with Ecto and Postgres, containerized.
+- [ ] Password login, without email flows.
+- [ ] Bootstrap: when no admin exists, log a link with a one-time token that
+      creates the admin account.
+- [ ] Admin password reset: reset password logs a link with a one-time
+      token.
+- [ ] Admin console: list users, add and delete users, change roles.
+- [ ] Admin resets a user's password: creates a reset link the admin sends to
+      the user.
+- [ ] Bulk add users: a CSV pasted into a text area (username, role, ...).
+- [ ] Entra ID SSO login, linked to the account the admin created.
+- [ ] Login method setting: password, Entra ID or both.
+- [ ] IP allowlist for the admin console, required when Entra ID is enabled
+      and password login is kept for the admin. Set by an environment
+      variable or a file in the Karma config directory.
+- [ ] API tokens: users create and revoke tokens Nirvana publishes with.
+- [ ] Publish API: publish slots, idempotent by slot uuid. Slots cannot be
+      edited.
+- [ ] Main page: users see their published slots by month.
+- [ ] Delete slots: a slot is fixed by deleting it and publishing a new one.
+- [ ] Mark a month as finished: the month is frozen, the admin sees which
+      months are finished, and only the admin can unfreeze it.
+- [ ] Manager role: see the slots of the employees they oversee.
+- [ ] Ticket report: time spent on a ticket by all reportees, a single one or
+      a subset (HTML or PDF, maybe CSV).
+- [ ] API contract as an OpenAPI spec.
+- [ ] Tag days (vacation, sick), low priority, Karma only.
+
+### Nirvana
+
+- [ ] Add the `karma` connection kind: egress only (never owns tickets), host
+      and API token.
+- [ ] Publish slots to Karma connections with `publish` enabled, besides
+      their ticket's connection.
+- [ ] Do not publish slots of tickets without a connection to Karma.
 - [ ] Add the partial publish state (published to some targets, see the
       implementation guide).
-- [ ] Admin is able to manage users, see their logs, create and download reports.
-- [ ] Users can tag special days (vacations, sick).
-- [ ] Users can create templates for sending monthly emails to staff.
-- [ ] Users can login using username/password or Microsoft SSO.
-- [ ] Application needs to be containerized.
 
-Leptos or Phoenix, decided at the stage 2 review (analysis in the
-implementation guide). The
-API contract stays language neutral (OpenAPI, upserts by slot uuid) so either
-works.
+## Stage 4: GUI rewrite
+
+Iced is not stable enough, so the GUI is rewritten with Rune, the Rust UI
+framework OpenCode uses (implementation guide §3 #41).
+
+- [ ] Rewrite the GUI with Rune.
+- [ ] Launch at login.
+- [ ] Minimize to the tray (Windows, Linux) and the menu bar (macOS).
+- [ ] Tray and menu bar icon shows whether we are tracking and which ticket.
+- [ ] Global shortcuts to open Nirvana.
 
 ## Nice to have
 

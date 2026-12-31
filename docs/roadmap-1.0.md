@@ -438,7 +438,7 @@ container logs or handed out by the admin instead.
 
 ### CI
 
-- [ ] Run the Rust jobs only when Rust code changes, keeping `ci-ok` as the
+- [x] Run the Rust jobs only when Rust code changes, keeping `ci-ok` as the
       single required check (implementation guide §8).
 - [ ] Split CI into one reusable workflow per component (Rust, Karma), called
       from `ci.yml`.

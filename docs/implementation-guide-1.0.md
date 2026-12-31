@@ -91,6 +91,10 @@ Later: **Karma** (stage 3), a standalone multi-user server for storing slots
 | 50 | **Karma ticket report first**: time spent on a ticket by a group of employees (all reportees of a manager, a single one or a subset). Reports are probably HTML or PDF, maybe CSV. The rest of the report structure is decided later. | The most important report for managers. |
 | 51 | **Admin password backup under SSO needs an IP allowlist.** When Entra ID is enabled and password login is kept for the admin, an IP allowlist (IPs or ranges the admin console is reachable from) is required. It is set outside the DB: an environment variable or a file in the Karma config directory. | Keeps a way into the admin console when Entra ID fails, without exposing password login to everyone. |
 | 52 | **No Karma publishing for tickets without a host.** A ticket whose connection was deleted (`connection_id` NULL) is not published to Karma. | A deleted connection is no longer active. Deleted connections may need more work in Nirvana too. |
+| 53 | **Karma uses the Phoenix default primary keys** (`bigint`), not `--binary-id`. Slots keep the Nirvana uuid in their own column (§8). | The default and best practice for Postgres. |
+| 54 | **Postgres is never installed locally for Karma development.** It runs in a container, through a Docker Compose file with only the DB service or a mise task. | Maintainer's choice. |
+| 55 | **No Karma releases for now.** Later maybe with tags and container images. | GitHub releases cannot hold two projects in one repository. |
+| 56 | **Karma web pages are server-rendered, without LiveView.** The project is generated with `mix phx.new --no-live` and auth with `mix phx.gen.auth --no-live`. A single page can still become a LiveView later. | The pages are forms, lists and downloads, with nothing changing live. The IP allowlist stays one plug, and reverse proxies need no WebSocket support. |
 
 ## 4. Current codebase (0.3.0-alpha) - what exists
 
@@ -614,13 +618,14 @@ deployed as a container.
 - API: JSON REST under `/api/v1` with an OpenAPI spec (`open_api_spex`),
   not GraphQL. The public API is one resource (slots) and a token check, so
   Absinthe adds a schema layer and a second error model for no gain.
-- Web: LiveView calling the same contexts as the API controllers
+- Web: server-rendered pages (controllers and HEEx templates, no LiveView,
+  decision 56) calling the same contexts as the API controllers
   (`Accounts`, `Timesheets`, `Reports`, `Settings`), so both entry points
   share one implementation.
-- Password login from `mix phx.gen.auth` with the email flows (magic link,
-  confirmation) removed. One-time tokens (bootstrap, reset, invite) are stored
-  hashed in `users_tokens` and expire. The reset button is rate limited and
-  does not reveal whether the account exists.
+- Password login from `mix phx.gen.auth --no-live` with the email flows
+  (magic link, confirmation) removed. One-time tokens (bootstrap, reset,
+  invite) are stored hashed in `users_tokens` and expire. The reset button is
+  rate limited and does not reveal whether the account exists.
 - Bulk add: parse with NimbleCSV, validate every row, insert in one
   `Ecto.Multi`. Any invalid row fails the whole import with per-row errors.
   The result lists the invite links.
@@ -672,6 +677,8 @@ deployed as a container.
   - Company-wide reports mix local days of users in different time zones.
 - Container: `mix phx.gen.release --docker`, configured by environment
   (`DATABASE_URL`, `SECRET_KEY_BASE`, `PHX_HOST`, Entra ID settings).
+- Development: Postgres runs in a container (decision 54). Primary keys are
+  the Phoenix default (decision 53). No releases yet (decision 55).
 
 **Nirvana side.** The `karma` connection kind has a host and an API token. It
 never loads, syncs or owns tickets, so ticket resolution skips it. Testing it
@@ -680,8 +687,9 @@ setting and no `squash`, since Karma stores raw slots. A slot is published to
 its ticket's connection and to every Karma connection of its profile with
 `publish` enabled, which brings in the partial state (§7).
 
-**CI.** CI runs every job on every commit. With Karma in the repo, Rust jobs
-run only on Rust changes and Karma has its own jobs. Proposed:
+**CI.** A `changes` job in `ci.yml` filters by path, so Rust jobs run only
+on Rust changes, and `ci-ok` passes when the filter skipped them. Karma gets
+its own jobs. Proposed:
 
 - Split by component, not by build, lint and test: `needs:` only works inside
   one workflow, and tests need the build. `rust.yml` and `karma.yml` become

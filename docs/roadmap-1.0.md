@@ -440,12 +440,13 @@ container logs or handed out by the admin instead.
 
 - [x] Run the Rust jobs only when Rust code changes, keeping `ci-ok` as the
       single required check (implementation guide §8).
-- [ ] Add a separate `karma.yml` workflow: format, lint, test, container
-      build.
+- [x] Add a separate `karma.yml` workflow: format, build, test.
 
 ### Karma server
 
-- [ ] Create the Phoenix project with Ecto and Postgres, containerized.
+- [x] Create the Phoenix project with Ecto and Postgres.
+- [ ] Release container (`mix phx.gen.release --docker`) and a container
+      build job in `karma.yml`.
 - [ ] Password login, without email flows.
 - [ ] Bootstrap: when no admin exists, log a link with a one-time token that
       creates the admin account.

@@ -700,18 +700,20 @@ between the two. The CI work is one PR, with one commit per step.
   when the filter skipped the Karma jobs. Workflow-level `paths:` filters
   are not used, because a skipped required check stays pending and blocks
   the merge.
-- `karma.yml` jobs: `lint` (`mix format --check-formatted`,
-  `mix compile --warnings-as-errors`, maybe `credo`), `test` (`mix test`
-  with a Postgres service container) and `container` (`docker build`, no
-  push, decision 55). `deps` and `_build` are cached, keyed on `mix.lock`
-  and the Erlang and Elixir versions.
-- The `lint` job in `ci.yml` skips the Karma hk steps, so it needs no
-  Elixir.
+- `karma.yml` jobs: `build` (`mix format --check-formatted`,
+  `mix deps.unlock --check-unused`, `mix compile --warnings-as-errors`, in
+  one job because the HEEx formatter plugin needs the deps) and `test`
+  (`mix test` with a Postgres service container). `deps` and `_build` are
+  cached, keyed on the runner, `mise.toml` and `mix.lock`. A `container`
+  job (`docker build`, no push, decision 55) comes with the release
+  container, which is skipped for now.
+- The `lint` job in `ci.yml` installs only the tools hk uses, so it needs
+  no Elixir.
 - Commits:
   1. `ci: run rust jobs only when rust code changes`
   2. `build(karma): add erlang and elixir to mise`
   3. `feat(karma): create the phoenix project`
-  4. `ci(karma): add format, lint, test and container jobs`
+  4. `ci(karma): add build and test jobs`
 
 ## 9. Open questions
 

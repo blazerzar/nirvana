@@ -92,9 +92,10 @@ Later: **Karma** (stage 3), a standalone multi-user server for storing slots
 | 51 | **Admin password backup under SSO needs an IP allowlist.** When Entra ID is enabled and password login is kept for the admin, an IP allowlist (IPs or ranges the admin console is reachable from) is required. It is set outside the DB: an environment variable or a file in the Karma config directory. | Keeps a way into the admin console when Entra ID fails, without exposing password login to everyone. |
 | 52 | **No Karma publishing for tickets without a host.** A ticket whose connection was deleted (`connection_id` NULL) is not published to Karma. | A deleted connection is no longer active. Deleted connections may need more work in Nirvana too. |
 | 53 | **Karma uses the Phoenix default primary keys** (`bigint`), not `--binary-id`. Slots keep the Nirvana uuid in their own column (§8). | The default and best practice for Postgres. |
-| 54 | **Postgres is never installed locally for Karma development.** It runs in a container, through a Docker Compose file with only the DB service or a mise task. | Maintainer's choice. |
+| 54 | **Postgres is never installed locally for Karma development.** It runs in a Docker container from `karma/compose.yaml` (`docker compose up -d --wait`). | Maintainer's choice. |
 | 55 | **No Karma releases for now.** Later maybe with tags and container images. | GitHub releases cannot hold two projects in one repository. |
 | 56 | **Karma web pages are server-rendered, without LiveView.** The project is generated with `mix phx.new --no-live` and auth with `mix phx.gen.auth --no-live`. A single page can still become a LiveView later. | The pages are forms, lists and downloads, with nothing changing live. The IP allowlist stays one plug, and reverse proxies need no WebSocket support. |
+| 57 | **Karma is English only, without gettext.** | Nothing asks for more than one language, and Nirvana is English only. gettext can be added back if needed. |
 
 ## 4. Current codebase (0.3.0-alpha) - what exists
 
@@ -687,21 +688,30 @@ setting and no `squash`, since Karma stores raw slots. A slot is published to
 its ticket's connection and to every Karma connection of its profile with
 `publish` enabled, which brings in the partial state (§7).
 
-**CI.** A `changes` job in `ci.yml` filters by path, so Rust jobs run only
-on Rust changes, and `ci-ok` passes when the filter skipped them. Karma gets
-its own jobs. Proposed:
+**CI.** `ci.yml` is Nirvana's workflow. A `changes` job filters by path,
+so its jobs run only on Nirvana changes, and `ci-ok` passes when the filter
+skipped them. Karma gets its own workflow, `karma.yml`, with no code shared
+between the two. The CI work is one PR, with one commit per step.
 
-- Split by component, not by build, lint and test: `needs:` only works inside
-  one workflow, and tests need the build. `rust.yml` and `karma.yml` become
-  reusable workflows (`workflow_call`) with their own lint, build and test
-  jobs.
-- `ci.yml` stays the single entry point. A `changes` job decides from the
-  changed paths which component workflows to call, repo-wide checks
-  (dprint, editorconfig, jactionlint, shellcheck) always run, and `ci-ok`
-  passes when the called workflows pass and the rest were skipped by the
-  filter. Workflow-level `paths:` filters are not used, because a skipped
-  required check stays pending and blocks the merge.
-- Release stays in `ci.yml`, on push to `main`.
+- `ci.yml` keeps its jobs as they are, including `e2e` and `coverage`
+  outside `ci-ok`, and release stays there, Nirvana only.
+- `karma.yml` runs on every PR and push to `main`, with its own `changes`
+  job for `karma/**` and its own `karma-ok` required check, which passes
+  when the filter skipped the Karma jobs. Workflow-level `paths:` filters
+  are not used, because a skipped required check stays pending and blocks
+  the merge.
+- `karma.yml` jobs: `lint` (`mix format --check-formatted`,
+  `mix compile --warnings-as-errors`, maybe `credo`), `test` (`mix test`
+  with a Postgres service container) and `container` (`docker build`, no
+  push, decision 55). `deps` and `_build` are cached, keyed on `mix.lock`
+  and the Erlang and Elixir versions.
+- The `lint` job in `ci.yml` skips the Karma hk steps, so it needs no
+  Elixir.
+- Commits:
+  1. `ci: run rust jobs only when rust code changes`
+  2. `build(karma): add erlang and elixir to mise`
+  3. `feat(karma): create the phoenix project`
+  4. `ci(karma): add format, lint, test and container jobs`
 
 ## 9. Open questions
 
@@ -725,6 +735,8 @@ its own jobs. Proposed:
 7. Deleted connections in Nirvana (decision 52), for later: a few current
    behaviors around them are odd, e.g. how their slots show up when
    publishing to Karma.
+8. End-to-end tests between Nirvana and Karma, for later. Not important
+   yet.
 
 ## 10. Security notes
 
@@ -890,7 +902,8 @@ Repository → Settings → Rules → Rulesets → New branch ruleset **`main`**
   - Allowed merge methods: **Squash** only.
 - Require status checks to pass: **on**
   - Require branches to be up to date before merging: **on**.
-  - Status checks: **`ci-ok`** and **`pr-title`**.
+  - Status checks: **`ci-ok`**, **`karma-ok`** (once `karma.yml` exists)
+    and **`pr-title`**.
 - Block force pushes: **on**.
 
 Repository → Settings → Rules → Rulesets → New tag ruleset **`releases`**:

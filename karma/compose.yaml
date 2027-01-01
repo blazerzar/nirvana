@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:19
+    container_name: karma-postgres
+    ports:
+      - 127.0.0.1:5432:5432
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 1s
+      start_period: 30s
+
+volumes:
+  postgres:

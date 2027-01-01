@@ -11,6 +11,11 @@
   "formatter": {
     "useEditorconfig": true
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "javascript": {
     "globals": ["Alpine"]
   },
